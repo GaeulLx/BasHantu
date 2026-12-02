@@ -18,11 +18,139 @@ function lsSet(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
 
 /* ---------- tabs ---------- */
 function showTab(tab) {
-  for (const v of ["home", "expenses", "settings"]) {
+  for (const v of ["home", "t815", "expenses", "settings"]) {
     document.getElementById("view-" + v).classList.toggle("hidden", v !== tab);
     document.querySelector(`.tab[data-tab="${v}"]`).classList.toggle("active", v === tab);
   }
   if (tab === "expenses") renderExpenses();
+  if (tab === "t815") load();
+}
+
+/* ---------- journey planner ---------- */
+let planFrom = null; // {stop_id, name}
+let planTo = null;
+let acTimer = null;
+
+function goPlan(fromId, toId) {
+  // quick trip: prefill the planner and run
+  planFrom = null;
+  planTo = null;
+  document.getElementById("from-input").value = "";
+  document.getElementById("to-input").value = "";
+  planJourney(fromId, toId);
+}
+
+function attachAutocomplete(inputId, acId, setter) {
+  const input = document.getElementById(inputId);
+  const ac = document.getElementById(acId);
+  input.addEventListener("input", () => {
+    setter(null); // selection invalidated by typing
+    clearTimeout(acTimer);
+    const q = input.value.trim();
+    if (q.length < 2) { ac.classList.add("hidden"); return; }
+    acTimer = setTimeout(async () => {
+      try {
+        const r = await fetch("/api/stops?q=" + encodeURIComponent(q));
+        const d = await r.json();
+        ac.innerHTML = (d.stops || []).map(s =>
+          `<div class="ac-item" data-id="${esc(s.stop_id)}">${esc(s.name)}</div>`
+        ).join("");
+        ac.classList.toggle("hidden", !d.stops?.length);
+        for (const el of ac.querySelectorAll(".ac-item")) {
+          el.onclick = () => {
+            const id = el.dataset.id;
+            setter({ stop_id: id, name: el.textContent });
+            input.value = el.textContent;
+            ac.classList.add("hidden");
+          };
+        }
+      } catch { ac.classList.add("hidden"); }
+    }, 250);
+  });
+  input.addEventListener("blur", () => setTimeout(() => ac.classList.add("hidden"), 200));
+  input.addEventListener("focus", () => {
+    if (ac.childElementCount && input.value.trim().length >= 2) ac.classList.remove("hidden");
+  });
+}
+
+attachAutocomplete("from-input", "from-ac", (v) => { planFrom = v; });
+attachAutocomplete("to-input", "to-ac", (v) => { planTo = v; });
+
+async function planJourney(forceFrom, forceTo) {
+  const from = forceFrom || (planFrom && planFrom.stop_id);
+  const to = forceTo || (planTo && planTo.stop_id);
+  const dl = document.getElementById("plan-deadline").value;
+  const go = document.getElementById("plan-go");
+  const vEl = document.getElementById("plan-verdict");
+  const rEl = document.getElementById("plan-results");
+  const sEl = document.getElementById("plan-status");
+
+  if (!from || !to) {
+    vEl.classList.remove("hidden");
+    vEl.className = "verdict info";
+    vEl.querySelector(".v").textContent = "Pick both stops";
+    vEl.querySelector(".r").textContent = "Search and select your start and destination stops.";
+    rEl.innerHTML = "";
+    return;
+  }
+  go.disabled = true;
+  sEl.classList.remove("hidden");
+  sEl.textContent = "Planning…";
+  try {
+    const q = new URLSearchParams({ from, to });
+    if (dl) q.set("deadline", dl);
+    const r = await fetch("/api/plan?" + q);
+    const d = await r.json();
+    renderPlan(d, vEl, rEl, sEl);
+  } catch (e) {
+    vEl.classList.remove("hidden");
+    vEl.className = "verdict info";
+    vEl.querySelector(".v").textContent = "Could not reach the API";
+    vEl.querySelector(".r").textContent = e.message;
+    rEl.innerHTML = "";
+  } finally {
+    go.disabled = false;
+  }
+}
+
+function renderPlan(d, vEl, rEl, sEl) {
+  if (d.error) {
+    vEl.classList.remove("hidden");
+    vEl.className = "verdict info";
+    vEl.querySelector(".v").textContent = d.error;
+    vEl.querySelector(".r").textContent = "";
+    rEl.innerHTML = "";
+    sEl.classList.add("hidden");
+    return;
+  }
+  const isWait = d.verdict === "Wait";
+  vEl.classList.remove("hidden");
+  vEl.className = "verdict " + (isWait ? "wait" : d.verdict === "Consider Grab" ? "grab" : "info");
+  vEl.querySelector(".v").textContent = d.verdict;
+  vEl.querySelector(".r").textContent = d.reason ?? "";
+
+  rEl.innerHTML = (d.routes || []).map(c => `
+    <div class="trip planroute">
+      <div class="t-top">
+        <div><span class="route-chip sm">${esc(c.route_id)}</span>
+             <span class="rname">${esc(c.name)}</span></div>
+        ${c.departures[0] ? `<div class="t-time">${esc(c.departures[0].board_at_hm)}</div>` : ""}
+      </div>
+      <div class="deps">${c.departures.map(dep => `
+        <div class="dep">
+          <span class="dep-t">${esc(dep.board_at_hm)}</span>
+          ${badge(dep.status)}
+          <span class="dep-arr">arr ${esc(dep.alight_at_hm)}</span>
+          ${dep.seen_age_sec != null ? `<span class="dep-seen">seen ${esc(dep.seen_age_sec)}s ago</span>` : ""}
+        </div>`).join("")}
+      </div>
+      ${c.headwayLabel ? "" : ""}
+    </div>`).join("");
+
+  sEl.textContent = d.total_candidates > d.routes.length
+    ? `${d.total_candidates} direct routes found — showing the next ${d.routes.length}.`
+    : "";
+  sEl.classList.toggle("hidden", !sEl.textContent);
 }
 
 /* ---------- dialog ---------- */

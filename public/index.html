@@ -16,6 +16,42 @@
 <main>
   <!-- ============ HOME ============ -->
   <section id="view-home" class="view">
+    <div class="quicktrip card" onclick="goPlan('12000801','12000750')">
+      <div class="route-chip">T815</div>
+      <div class="qt-text">KK10 → MRT Phileo Damansara<span class="qt-sub">My usual trip — one tap</span></div>
+      <span class="qt-arrow">→</span>
+    </div>
+
+    <h2>Plan a journey</h2>
+    <div class="card planbox">
+      <label for="from-input">From</label>
+      <div class="stopfield">
+        <input id="from-input" type="text" placeholder="Stop name…" autocomplete="off">
+        <div class="ac hidden" id="from-ac"></div>
+      </div>
+      <label for="to-input">To</label>
+      <div class="stopfield">
+        <input id="to-input" type="text" placeholder="Stop name…" autocomplete="off">
+        <div class="ac hidden" id="to-ac"></div>
+      </div>
+      <label for="plan-deadline">Need to arrive by <span class="opt">(optional)</span></label>
+      <div class="row">
+        <input type="time" id="plan-deadline" autocomplete="off">
+        <button class="primary" id="plan-go" onclick="planJourney()">Plan</button>
+      </div>
+    </div>
+
+    <div id="plan-verdict" class="verdict hidden">
+      <div class="v"></div>
+      <div class="r"></div>
+      <div class="note">Direct routes only, no transfers. Times are estimates; live status from the recorder.</div>
+    </div>
+    <div id="plan-results" class="list"></div>
+    <div id="plan-status" class="statusline hidden"></div>
+  </section>
+
+  <!-- legacy T815 detail view (linked from quick trip) -->
+  <section id="view-t815" class="view hidden">
     <div class="journeycard">
       <div class="route-chip">T815</div>
       <div class="journey">
@@ -98,7 +134,8 @@
 </main>
 
 <nav class="tabbar">
-  <button class="tab active" data-tab="home" onclick="showTab('home')">🚌<span>Home</span></button>
+  <button class="tab active" data-tab="home" onclick="showTab('home')">🚌<span>Plan</span></button>
+  <button class="tab" data-tab="t815" onclick="showTab('t815')">👻<span>My Bus</span></button>
   <button class="tab" data-tab="expenses" onclick="showTab('expenses')">💰<span>Expenses</span></button>
   <button class="tab" data-tab="settings" onclick="showTab('settings')">⚙️<span>Settings</span></button>
 </nav>

@@ -160,11 +160,47 @@ button.danger-outline { background: transparent; color: var(--red); border: 1px 
 }
 .tabbar .tab {
   background: none; color: var(--text-faint); border: none;
-  flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center;
-  font-size: 1.1rem; padding: 9px 0 7px; border-top: 2px solid transparent;
+  flex: 1; max-width: 125px; display: flex; flex-direction: column; align-items: center;
+  font-size: 1.05rem; padding: 9px 0 7px; border-top: 2px solid transparent;
 }
-.tabbar .tab span { font-size: .62rem; margin-top: 2px; font-weight: 600; }
+.tabbar .tab span { font-size: .6rem; margin-top: 2px; font-weight: 600; }
 .tabbar .tab.active { color: var(--blue); border-top-color: var(--blue); }
+
+/* quick trip card */
+.quicktrip {
+  display: flex; align-items: center; gap: 10px; padding: 14px 16px;
+  cursor: pointer; margin-bottom: 16px;
+}
+.qt-text { flex: 1; font-size: .88rem; font-weight: 600; }
+.qt-sub { display: block; font-size: .68rem; color: var(--text-faint); font-weight: 400; margin-top: 2px; }
+.qt-arrow { color: var(--green); font-size: 1.1rem; }
+.route-chip.sm { font-size: .7rem; padding: 3px 8px; margin: 0; }
+
+/* planner */
+.planbox { padding: 16px; }
+.stopfield { position: relative; }
+.stopfield input {
+  width: 100%; padding: 12px; font-size: .95rem; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--navy-700); color: var(--text);
+}
+.opt { text-transform: none; letter-spacing: 0; color: var(--text-faint); }
+.ac {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20;
+  background: var(--navy-800); border: 1px solid var(--line); border-radius: 12px;
+  max-height: 220px; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,.5);
+}
+.ac-item { padding: 10px 14px; font-size: .82rem; cursor: pointer;
+           border-bottom: 1px solid rgba(35, 50, 82, .5); }
+.ac-item:last-child { border-bottom: none; }
+.ac-item:active, .ac-item:hover { background: var(--navy-700); }
+
+/* plan results */
+.planroute .rname { font-size: .78rem; color: var(--text-dim); }
+.deps { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.dep { display: flex; align-items: center; gap: 8px; font-size: .78rem; }
+.dep-t { font-weight: 700; font-variant-numeric: tabular-nums; width: 42px; }
+.dep-arr { color: var(--text-dim); margin-left: auto; }
+.dep-seen { color: var(--text-faint); font-size: .66rem; }
 
 /* dialog */
 dialog {
