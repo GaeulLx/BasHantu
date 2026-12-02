@@ -2,8 +2,12 @@ name = "bashantu-recorder"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-# Every-minute recorder: fetch GTFS realtime, upsert trip sightings,
-# log a polls row. Runs on the free plan.
+# Mobile web page: static files in public/, API routes handled by the Worker.
+[assets]
+directory = "./public"
+
+# Every-minute recorder: fetch GTFS realtime, store snapshots,
+# log polls. Runs on the free plan.
 [triggers]
 crons = ["* * * * *"]
 

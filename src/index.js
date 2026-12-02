@@ -12,7 +12,7 @@ import bindings from "gtfs-realtime-bindings";
 const { FeedMessage } = bindings.transit_realtime;
 import { handleT815 } from "./api.js";
 import { handleFares } from "./fares.js";
-import indexHtml from "./page.js";
+
 
 const CATEGORIES = ["rapid-bus-kl", "rapid-bus-mrtfeeder"];
 
@@ -272,12 +272,12 @@ export default {
     if (url.pathname === "/api/fares") {
       return handleFares(request);
     }
-    if (url.pathname === "/" || url.pathname === "/index.html") {
-      return new Response(indexHtml, {
-        headers: { "Content-Type": "text/html; charset=utf-8" },
-      });
+    // Everything else (/, /index.html, css, js) is served by the
+    // [assets] config from public/; unknown API paths fall through here.
+    if (url.pathname.startsWith("/api/")) {
+      return Response.json({ error: "not found" }, { status: 404 });
     }
-    return new Response("Bas Hantu recorder. GET /health for status.\n", {
+    return new Response("Bas Hantu. GET /health for status.\n", {
       status: 404,
     });
   },

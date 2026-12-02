@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>Bas Hantu — T815 KK10 → Phileo</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">👻 Bas Hantu</div>
+  <div class="tagline">Ordinary apps tell you where the bus is. Bas Hantu tells you what to do about it.</div>
+</header>
+
+<main>
+  <!-- ============ HOME ============ -->
+  <section id="view-home" class="view">
+    <div class="journeycard">
+      <div class="route-chip">T815</div>
+      <div class="journey">
+        <div class="jline"><span class="dot"></span>KK10 · Kolej Kediaman Kesepuluh</div>
+        <div class="jline"><span class="dot dest"></span>MRT Phileo Damansara</div>
+      </div>
+      <label for="deadline">Need to arrive by</label>
+      <div class="row">
+        <input type="time" id="deadline" autocomplete="off">
+        <button id="go" class="primary">Check</button>
+      </div>
+    </div>
+
+    <div id="verdict" class="verdict hidden">
+      <div class="v"></div>
+      <div class="r"></div>
+      <div class="note">No direct alternative bus on this route. T815 is a one-way loop; all times are estimates.</div>
+    </div>
+
+    <h2>Ghost watch — next buses</h2>
+    <div id="trips" class="list"></div>
+
+    <div id="farebox" class="farecard hidden">
+      <div class="fare-top">
+        <div class="price" id="f-price"></div>
+        <select id="profile" aria-label="Fare profile">
+          <option value="standard">Standard</option>
+          <option value="pelajar">Pelajar −50%</option>
+          <option value="emas">Emas −50%</option>
+          <option value="mesra">Mesra · free</option>
+          <option value="my50">MY50 · RM0</option>
+        </select>
+      </div>
+      <div class="basis" id="f-basis"></div>
+      <div class="saved" id="f-saved"></div>
+      <div class="recordbar" id="recordbar">
+        <div class="q" id="record-q"></div>
+        <div class="row">
+          <button class="primary sm" onclick="recordExpense(true)">Yes, record</button>
+          <button class="ghostb sm" onclick="recordExpense(false)">No, skip</button>
+        </div>
+      </div>
+      <div class="src" id="f-src"></div>
+    </div>
+
+    <div id="status" class="statusline">Loading live data…</div>
+  </section>
+
+  <!-- ============ EXPENSES ============ -->
+  <section id="view-expenses" class="view hidden">
+    <h2>This month</h2>
+    <div class="dashgrid">
+      <div class="stat"><div class="n big green" id="m-total">RM 0.00</div><div class="k">spent</div></div>
+      <div class="stat"><div class="n" id="m-count">0</div><div class="k">journeys</div></div>
+      <div class="stat"><div class="n green" id="m-saved">RM 0.00</div><div class="k">saved</div></div>
+    </div>
+    <div class="chart" id="m-chart" aria-hidden="true"></div>
+    <h2>Records</h2>
+    <div id="explist" class="list"></div>
+    <div class="empty" id="exp-empty" style="display:none">No records yet. After a trip, tap “Yes, record” on the fare card.</div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="view-settings" class="view hidden">
+    <h2>Data &amp; privacy</h2>
+    <div class="settingscard">
+      <p>All data lives in this browser only. No account, no uploads, no tracking.</p>
+      <ul class="plainlist">
+        <li>Fare profile selection — this device</li>
+        <li>Expense records — this device, per browser</li>
+      </ul>
+      <button class="danger" onclick="resetAll()">Reset all local data</button>
+    </div>
+    <h2>About</h2>
+    <div class="settingscard">
+      <p>Bas Hantu detects ghost buses for Rapid KL route T815 (MRT feeder) using official GTFS feeds. Live positions are recorded every minute; the verdict compares them to the timetable.</p>
+      <p class="fine">Fares are estimates — check Rapid KL for official fares. Built with ILMUcode for the Jom Bina hackathon.</p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar">
+  <button class="tab active" data-tab="home" onclick="showTab('home')">🚌<span>Home</span></button>
+  <button class="tab" data-tab="expenses" onclick="showTab('expenses')">💰<span>Expenses</span></button>
+  <button class="tab" data-tab="settings" onclick="showTab('settings')">⚙️<span>Settings</span></button>
+</nav>
+
+<dialog id="confirm-dialog">
+  <div id="dialog-text"></div>
+  <div class="row dialog-actions">
+    <button class="danger-outline" onclick="dialogAction(false)">Cancel</button>
+    <button class="primary" onclick="dialogAction(true)">Confirm</button>
+  </div>
+</dialog>
+
+<script src="/app.js"></script>
+</body>
+</html>
