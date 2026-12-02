@@ -128,4 +128,4 @@ No accounts, no login, no analytics. The fare-profile selection and expense hist
 
 ---
 
-Built with [ILMUcode](https://ilmu.ai) for the Jom Bina hackathon by Team GaeulLx.
+Built with [ILMUcode](https://ilmu.ai) for the Jom Bina hackathon by **Team CTRL C & CTRL V**.
