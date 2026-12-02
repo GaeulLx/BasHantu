@@ -23,6 +23,11 @@ function malaysiaDate(unixSec) {
   return d.toISOString().slice(0, 10);
 }
 
+/** Unix seconds at the start of the current Malaysia civil day. */
+function startOfMalaysiaDay() {
+  return Math.floor((Date.now() + MYT_OFFSET_MS) / 86400000) * 86400 - 8 * 3600;
+}
+
 async function recordPoll(db, { ok, vehicleCount = null, error = null }) {
   const nowSec = Math.floor(Date.now() / 1000);
   // Upsert: two runs in the same wall-clock second merge instead of
@@ -86,94 +91,59 @@ async function fetchFeed() {
   }
 }
 
-/** Upsert one row per (service_date, trip_id, vehicle_id); returns rows written. */
-async function upsertSightings(db, feed) {
+/** Build one compact snapshot row from the decoded feed. */
+function buildSnapshot(feed) {
   const feedTs = toUnixSec(feed.header.timestamp, Math.floor(Date.now() / 1000));
   const serviceDate = malaysiaDate(feedTs);
+  const pollTs = Math.floor(Date.now() / 1000);
 
-  // One record per bus, not per trip: several vehicles run the same
-  // trip_id simultaneously on headway-based routes, and a single
-  // last-position per trip would average them together.
-  const byKey = new Map();
+  // [vehicle_id, trip_id, route_id, lat, lon, ts] per bus — compact
+  // keys omitted, order fixed. Sightings and ghost history are derived
+  // from snapshots downstream, so write cost is one row per poll.
+  const vehicles = [];
   for (const entity of feed.entity ?? []) {
     if (entity.vehicle === undefined) continue;
     const v = entity.vehicle;
     if (v.trip === undefined || !v.trip.tripId) continue;
-
-    const tripId = v.trip.tripId;
-    const vehicleId = v.vehicle !== undefined && v.vehicle.id ? v.vehicle.id : "";
-    const routeId = v.trip.routeId ?? "";
-    const vehicleTs = toUnixSec(v.timestamp, feedTs);
-    const key = `${tripId}|${vehicleId}`;
-
-    const prev = byKey.get(key);
-    if (prev === undefined) {
-      byKey.set(key, {
-        tripId,
-        vehicleId,
-        routeId,
-        firstSeenTs: vehicleTs,
-        lastSeenTs: vehicleTs,
-        lastLat:
-          v.position !== undefined ? Number(v.position.latitude) : null,
-        lastLon:
-          v.position !== undefined ? Number(v.position.longitude) : null,
-        observations: 1,
-      });
-    } else {
-      // route_id should be stable per trip; keep the latest non-empty one.
-      if (!prev.routeId && routeId) prev.routeId = routeId;
-      if (vehicleTs > prev.lastSeenTs) {
-        prev.lastSeenTs = vehicleTs;
-        if (v.position !== undefined) {
-          prev.lastLat = Number(v.position.latitude);
-          prev.lastLon = Number(v.position.longitude);
-        }
-      }
-      prev.observations += 1;
-    }
+    vehicles.push([
+      v.vehicle !== undefined && v.vehicle.id ? v.vehicle.id : "",
+      v.trip.tripId,
+      v.trip.routeId ?? "",
+      v.position !== undefined ? Number(v.position.latitude) : null,
+      v.position !== undefined ? Number(v.position.longitude) : null,
+      toUnixSec(v.timestamp, feedTs),
+    ]);
   }
 
-  if (byKey.size === 0) return 0;
-
-  // Single D1 batch: one statement per sighted bus, executed in one round
-  // trip. Observations accumulate on every sighted poll.
-  const stmts = [...byKey.values()].map((s) =>
-    db
-      .prepare(
-        `INSERT INTO trip_sightings
-           (service_date, trip_id, vehicle_id, route_id,
-            first_seen_ts, last_seen_ts, last_lat, last_lon, observations)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (service_date, trip_id, vehicle_id) DO UPDATE SET
-           last_seen_ts = excluded.last_seen_ts,
-           last_lat   = COALESCE(excluded.last_lat, last_lat),
-           last_lon   = COALESCE(excluded.last_lon, last_lon),
-           observations = observations + excluded.observations`
-      )
-      .bind(
-        serviceDate,
-        s.tripId,
-        s.vehicleId,
-        s.routeId,
-        s.firstSeenTs,
-        s.lastSeenTs,
-        s.lastLat,
-        s.lastLon,
-        s.observations
-      )
-  );
-  await db.batch(stmts);
-  return byKey.size;
+  return { pollTs, serviceDate, vehicles, json: JSON.stringify(vehicles) };
 }
 
-/** Cron entry point: poll, record, upsert. Always writes a polls row. */
+/** Write the snapshot row for a successful poll. */
+async function writeSnapshot(db, snap) {
+  await db
+    .prepare(
+      `INSERT INTO poll_snapshots (poll_ts, service_date, vehicles)
+       VALUES (?, ?, ?)
+       ON CONFLICT (poll_ts) DO UPDATE SET
+         service_date = excluded.service_date,
+         vehicles     = excluded.vehicles`
+    )
+    .bind(snap.pollTs, snap.serviceDate, snap.json)
+    .run();
+}
+
+/** Cron entry point: poll, record, snapshot. Always writes a polls row. */
 export async function scheduled(event, env, ctx) {
   const db = env.DB;
   try {
     const feed = await fetchFeed();
-    const written = await upsertSightings(db, feed);
-    await recordPoll(db, { ok: true, vehicleCount: written, error: null });
+    const snap = buildSnapshot(feed);
+    await writeSnapshot(db, snap);
+    await recordPoll(db, {
+      ok: true,
+      vehicleCount: snap.vehicles.length,
+      error: null,
+    });
   } catch (e) {
     // The polls row must land even if everything above failed — a missing
     // row is indistinguishable from a recorder crash, so this write is
@@ -197,6 +167,30 @@ export default {
          GROUP BY error ORDER BY last_ts DESC LIMIT 5`
       ).all();
 
+      // D1 write usage today, from our own poll accounting: each
+      // successful poll writes 1 poll_snapshots row + 1 polls row +
+      // the index entries; a failed poll writes just the polls row.
+      // rows_written per poll: snapshot 1 + index 1 + polls 1 + index 1 = 4.
+      const ROWS_PER_OK_POLL = 4;
+      const ROWS_PER_FAILED_POLL = 2;
+      const usageRow = await env.DB.prepare(
+        `SELECT
+           SUM(CASE WHEN ok = 1 THEN ? ELSE ? END) AS rows_written_today
+         FROM polls WHERE poll_ts >= ?`
+      )
+        .bind(ROWS_PER_OK_POLL, ROWS_PER_FAILED_POLL, startOfMalaysiaDay())
+        .first();
+      const rowsWrittenToday = usageRow ? usageRow.rows_written_today : 0;
+      // Day is 86400s; project at the observed rate over elapsed time,
+      // or at the 1-minute cadence before we have 10 minutes of history.
+      const elapsed = Math.max(
+        600,
+        Math.floor(Date.now() / 1000) - startOfMalaysiaDay()
+      );
+      const projected = Math.round(
+        rowsWrittenToday * (86400 / elapsed)
+      );
+
       const row = await env.DB.prepare(
         `SELECT
            (SELECT poll_ts    FROM polls ORDER BY poll_ts DESC LIMIT 1) AS last_poll_ts,
@@ -205,8 +199,8 @@ export default {
            (SELECT error      FROM polls ORDER BY poll_ts DESC LIMIT 1) AS last_error,
            (SELECT COUNT(*)   FROM polls) AS total_polls,
            (SELECT COUNT(*)   FROM polls WHERE ok = 0) AS failed_polls,
-           (SELECT COUNT(*)   FROM trip_sightings WHERE service_date = ?) AS sightings_today,
-           (SELECT service_date FROM trip_sightings ORDER BY service_date DESC LIMIT 1) AS latest_service_date`
+           (SELECT COUNT(*)   FROM poll_snapshots WHERE service_date = ?) AS snapshots_today,
+           (SELECT service_date FROM poll_snapshots ORDER BY poll_ts DESC LIMIT 1) AS latest_service_date`
       )
         .bind(malaysiaDate(Math.floor(Date.now() / 1000)))
         .first();
@@ -222,10 +216,12 @@ export default {
         last_poll_age_sec: ageSec,
         last_vehicle_count: row ? row.last_vehicle_count : null,
         last_error: row ? row.last_error : null,
-        sightings_today: row ? row.sightings_today : null,
+        snapshots_today: row ? row.snapshots_today : null,
         latest_service_date: row ? row.latest_service_date : null,
         total_polls: row ? row.total_polls : 0,
         failed_polls: row ? row.failed_polls : 0,
+        rows_written_today: rowsWrittenToday,
+        projected_rows_written: projected,
         error_summary: (errorRows.results ?? []).map((r) => ({
           error: r.error,
           count: r.count,
