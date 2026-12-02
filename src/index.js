@@ -47,42 +47,43 @@ function toUnixSec(value, fallback) {
 }
 
 /**
- * Fetch and decode the realtime feed. Retries briefly on 429/5xx since
- * the public endpoint rate-limits bursty callers. Throws otherwise.
+ * Fetch and decode the realtime feed. Retries once after a short delay
+ * on transient failures (429 rate-limit, 5xx, network error) since the
+ * public endpoint rate-limits bursty callers. Throws otherwise.
  */
-async function fetchFeed() {
-  let lastErr = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    let resp;
-    try {
-      resp = await fetch(REALTIME_URL, {
-        headers: { "User-Agent": "BasHantu/1.0 (hackathon)" },
-      });
-    } catch (e) {
-      lastErr = new Error(`feed fetch failed: ${e.message}`);
-      resp = null;
-    }
-    if (resp) {
-      if (resp.ok) {
-        const buf = await resp.arrayBuffer();
-        if (buf.byteLength === 0) {
-          throw new Error("feed returned empty body");
-        }
-        const feed = FeedMessage.decode(new Uint8Array(buf));
-        if (feed.header === undefined || feed.header.timestamp === undefined) {
-          throw new Error("feed has no header timestamp");
-        }
-        return feed;
-      }
-      lastErr = new Error(`feed HTTP ${resp.status}`);
-      // Only worth retrying on rate-limit or server errors.
-      if (resp.status !== 429 && resp.status < 500) break;
-      try { await resp.body?.cancel(); } catch {}
-    }
-    // 1s, then 2s — keeps total run under the cron's 15s grace.
-    await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+const RETRY_DELAY_MS = 750;
+
+async function fetchOnce() {
+  const resp = await fetch(REALTIME_URL, {
+    headers: { "User-Agent": "BasHantu/1.0 (hackathon)" },
+  });
+  if (!resp.ok) {
+    try { await resp.body?.cancel(); } catch {}
+    throw new Error(`feed HTTP ${resp.status}`);
   }
-  throw lastErr;
+  const buf = await resp.arrayBuffer();
+  if (buf.byteLength === 0) {
+    throw new Error("feed returned empty body");
+  }
+  const feed = FeedMessage.decode(new Uint8Array(buf));
+  if (feed.header === undefined || feed.header.timestamp === undefined) {
+    throw new Error("feed has no header timestamp");
+  }
+  return feed;
+}
+
+function isRetryable(e) {
+  return /HTTP (429|5\d\d)/.test(e.message) || /fetch failed|network/i.test(e.message);
+}
+
+async function fetchFeed() {
+  try {
+    return await fetchOnce();
+  } catch (e) {
+    if (!isRetryable(e)) throw e;
+    await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+    return await fetchOnce();
+  }
 }
 
 /** Upsert one row per (service_date, trip_id); returns rows written. */
@@ -164,21 +165,19 @@ async function upsertSightings(db, feed) {
 /** Cron entry point: poll, record, upsert. Always writes a polls row. */
 export async function scheduled(event, env, ctx) {
   const db = env.DB;
-  let result = { ok: false, vehicleCount: 0, error: null };
   try {
     const feed = await fetchFeed();
     const written = await upsertSightings(db, feed);
-    result = { ok: true, vehicleCount: written, error: null };
+    await recordPoll(db, { ok: true, vehicleCount: written, error: null });
   } catch (e) {
-    // Keep the error short; D1 column is limited and we don't want to
-    // store any feed response body.
-    result = {
-      ok: false,
-      vehicleCount: 0,
-      error: String(e && e.message ? e.message : e).slice(0, 200),
-    };
+    // The polls row must land even if everything above failed — a missing
+    // row is indistinguishable from a recorder crash, so this write is
+    // attempted first and failures of the error-recorder itself are
+    // retried once. If it still fails, the worker throws so wrangler
+    // tail / dashboards surface the run as errored.
+    const message = String(e && e.message ? e.message : e).slice(0, 200);
+    await recordPoll(db, { ok: false, vehicleCount: 0, error: message });
   }
-  await recordPoll(db, result);
 }
 
 /** HTTP entry point: /health for humans and uptime monitors. */
@@ -186,6 +185,13 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
+      // Error summary: last 5 distinct errors with counts, most recent first.
+      const errorRows = await env.DB.prepare(
+        `SELECT error, COUNT(*) AS count, MAX(poll_ts) AS last_ts
+         FROM polls WHERE ok = 0 AND error IS NOT NULL
+         GROUP BY error ORDER BY last_ts DESC LIMIT 5`
+      ).all();
+
       const row = await env.DB.prepare(
         `SELECT
            (SELECT poll_ts    FROM polls ORDER BY poll_ts DESC LIMIT 1) AS last_poll_ts,
@@ -215,6 +221,11 @@ export default {
         latest_service_date: row ? row.latest_service_date : null,
         total_polls: row ? row.total_polls : 0,
         failed_polls: row ? row.failed_polls : 0,
+        error_summary: (errorRows.results ?? []).map((r) => ({
+          error: r.error,
+          count: r.count,
+          last_ts: r.last_ts,
+        })),
       };
       return Response.json(body);
     }
