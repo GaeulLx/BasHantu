@@ -1,0 +1,13 @@
+name = "bashantu-recorder"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Every-minute recorder: fetch GTFS realtime, upsert trip sightings,
+# log a polls row. Runs on the free plan.
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bashantu"
+database_id = "2f55cc8e-3f02-46e1-a63a-d0f9c1669ed0"

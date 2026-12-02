@@ -1,0 +1,230 @@
+// Bas Hantu — recorder Worker.
+//
+// A cron trigger runs this every minute. It fetches the Rapid KL GTFS
+// Realtime vehicle-position feed, decodes it, and upserts one compact
+// record per (service_date, trip_id) into D1. We store the trip's first
+// and last sighting and its latest position — not every GPS ping.
+//
+// Every run, success or failure, also writes a row to `polls` so the
+// app can detect recorder gaps and show "based on X hours of data".
+
+import bindings from "gtfs-realtime-bindings";
+const { FeedMessage } = bindings.transit_realtime;
+
+const REALTIME_URL =
+  "https://api.data.gov.my/gtfs-realtime/vehicle-position/prasarana?category=rapid-bus-kl";
+
+// Malaysia is UTC+8 all year; the whole country shares one civil date.
+const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+/** Malaysia civil date (YYYY-MM-DD) for a unix-seconds timestamp. */
+function malaysiaDate(unixSec) {
+  const d = new Date(unixSec * 1000 + MYT_OFFSET_MS);
+  return d.toISOString().slice(0, 10);
+}
+
+async function recordPoll(db, { ok, vehicleCount = null, error = null }) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  // Upsert: two runs in the same wall-clock second merge instead of
+  // crashing the worker. Success (ok=1) wins over a failure if both occur.
+  await db
+    .prepare(
+      `INSERT INTO polls (poll_ts, ok, vehicle_count, error)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (poll_ts) DO UPDATE SET
+         ok            = MAX(ok, excluded.ok),
+         vehicle_count = COALESCE(excluded.vehicle_count, vehicle_count),
+         error         = CASE WHEN excluded.ok = 1 THEN NULL ELSE excluded.error END`
+    )
+    .bind(nowSec, ok ? 1 : 0, vehicleCount, error)
+    .run();
+}
+
+/** Protobuf timestamps arrive as Long objects or numbers; coerce safely. */
+function toUnixSec(value, fallback) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+/**
+ * Fetch and decode the realtime feed. Retries briefly on 429/5xx since
+ * the public endpoint rate-limits bursty callers. Throws otherwise.
+ */
+async function fetchFeed() {
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let resp;
+    try {
+      resp = await fetch(REALTIME_URL, {
+        headers: { "User-Agent": "BasHantu/1.0 (hackathon)" },
+      });
+    } catch (e) {
+      lastErr = new Error(`feed fetch failed: ${e.message}`);
+      resp = null;
+    }
+    if (resp) {
+      if (resp.ok) {
+        const buf = await resp.arrayBuffer();
+        if (buf.byteLength === 0) {
+          throw new Error("feed returned empty body");
+        }
+        const feed = FeedMessage.decode(new Uint8Array(buf));
+        if (feed.header === undefined || feed.header.timestamp === undefined) {
+          throw new Error("feed has no header timestamp");
+        }
+        return feed;
+      }
+      lastErr = new Error(`feed HTTP ${resp.status}`);
+      // Only worth retrying on rate-limit or server errors.
+      if (resp.status !== 429 && resp.status < 500) break;
+      try { await resp.body?.cancel(); } catch {}
+    }
+    // 1s, then 2s — keeps total run under the cron's 15s grace.
+    await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+  }
+  throw lastErr;
+}
+
+/** Upsert one row per (service_date, trip_id); returns rows written. */
+async function upsertSightings(db, feed) {
+  const feedTs = toUnixSec(feed.header.timestamp, Math.floor(Date.now() / 1000));
+  const serviceDate = malaysiaDate(feedTs);
+
+  // Collate per trip: many vehicles share a trip on headway-based routes.
+  // A vehicle seen again within a poll just updates last_seen/position.
+  const byTrip = new Map();
+  for (const entity of feed.entity ?? []) {
+    if (entity.vehicle === undefined) continue;
+    const v = entity.vehicle;
+    if (v.trip === undefined || !v.trip.tripId) continue;
+
+    const tripId = v.trip.tripId;
+    const routeId = v.trip.routeId ?? "";
+    const vehicleTs = toUnixSec(v.timestamp, feedTs);
+    const prev = byTrip.get(tripId);
+
+    if (prev === undefined) {
+      byTrip.set(tripId, {
+        tripId,
+        routeId,
+        firstSeenTs: vehicleTs,
+        lastSeenTs: vehicleTs,
+        lastLat:
+          v.position !== undefined ? Number(v.position.latitude) : null,
+        lastLon:
+          v.position !== undefined ? Number(v.position.longitude) : null,
+        observations: 1,
+      });
+    } else {
+      // route_id should be stable per trip; keep the latest non-empty one.
+      if (!prev.routeId && routeId) prev.routeId = routeId;
+      if (vehicleTs > prev.lastSeenTs) {
+        prev.lastSeenTs = vehicleTs;
+        if (v.position !== undefined) {
+          prev.lastLat = Number(v.position.latitude);
+          prev.lastLon = Number(v.position.longitude);
+        }
+      }
+      prev.observations += 1;
+    }
+  }
+
+  if (byTrip.size === 0) return 0;
+
+  // Single D1 batch: one statement per distinct trip, executed in one round
+  // trip. Observations accumulate on every sighted poll.
+  const stmts = [...byTrip.values()].map((s) =>
+    db
+      .prepare(
+        `INSERT INTO trip_sightings
+           (service_date, trip_id, route_id, first_seen_ts, last_seen_ts,
+            last_lat, last_lon, observations)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (service_date, trip_id) DO UPDATE SET
+           last_seen_ts = excluded.last_seen_ts,
+           last_lat   = COALESCE(excluded.last_lat, last_lat),
+           last_lon   = COALESCE(excluded.last_lon, last_lon),
+           observations = observations + excluded.observations`
+      )
+      .bind(
+        serviceDate,
+        s.tripId,
+        s.routeId,
+        s.firstSeenTs,
+        s.lastSeenTs,
+        s.lastLat,
+        s.lastLon,
+        s.observations
+      )
+  );
+  await db.batch(stmts);
+  return byTrip.size;
+}
+
+/** Cron entry point: poll, record, upsert. Always writes a polls row. */
+export async function scheduled(event, env, ctx) {
+  const db = env.DB;
+  let result = { ok: false, vehicleCount: 0, error: null };
+  try {
+    const feed = await fetchFeed();
+    const written = await upsertSightings(db, feed);
+    result = { ok: true, vehicleCount: written, error: null };
+  } catch (e) {
+    // Keep the error short; D1 column is limited and we don't want to
+    // store any feed response body.
+    result = {
+      ok: false,
+      vehicleCount: 0,
+      error: String(e && e.message ? e.message : e).slice(0, 200),
+    };
+  }
+  await recordPoll(db, result);
+}
+
+/** HTTP entry point: /health for humans and uptime monitors. */
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname === "/health") {
+      const row = await env.DB.prepare(
+        `SELECT
+           (SELECT poll_ts    FROM polls ORDER BY poll_ts DESC LIMIT 1) AS last_poll_ts,
+           (SELECT ok         FROM polls ORDER BY poll_ts DESC LIMIT 1) AS last_ok,
+           (SELECT vehicle_count FROM polls ORDER BY poll_ts DESC LIMIT 1) AS last_vehicle_count,
+           (SELECT error      FROM polls ORDER BY poll_ts DESC LIMIT 1) AS last_error,
+           (SELECT COUNT(*)   FROM polls) AS total_polls,
+           (SELECT COUNT(*)   FROM polls WHERE ok = 0) AS failed_polls,
+           (SELECT COUNT(*)   FROM trip_sightings WHERE service_date = ?) AS sightings_today,
+           (SELECT service_date FROM trip_sightings ORDER BY service_date DESC LIMIT 1) AS latest_service_date`
+      )
+        .bind(malaysiaDate(Math.floor(Date.now() / 1000)))
+        .first();
+
+      const ageSec = row && row.last_poll_ts
+        ? Math.floor(Date.now() / 1000) - row.last_poll_ts
+        : null;
+      const body = {
+        status: row && row.last_ok === 1 && ageSec !== null && ageSec < 300
+          ? "ok"
+          : row && row.last_poll_ts ? "stale" : "no-data",
+        last_poll_ts: row ? row.last_poll_ts : null,
+        last_poll_age_sec: ageSec,
+        last_vehicle_count: row ? row.last_vehicle_count : null,
+        last_error: row ? row.last_error : null,
+        sightings_today: row ? row.sightings_today : null,
+        latest_service_date: row ? row.latest_service_date : null,
+        total_polls: row ? row.total_polls : 0,
+        failed_polls: row ? row.failed_polls : 0,
+      };
+      return Response.json(body);
+    }
+    return new Response("Bas Hantu recorder. GET /health for status.\n", {
+      status: 404,
+    });
+  },
+
+  // Exposed for tests: pure-ish helpers on plain objects.
+  async scheduled(event, env, ctx) {
+    return scheduled(event, env, ctx);
+  },
+};
