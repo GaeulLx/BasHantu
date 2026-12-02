@@ -1,31 +1,38 @@
 -- Bas Hantu — D1 schema
 --
--- poll_snapshots: one row per successful poll. `vehicles` holds a
--- compact JSON array of [vehicle_id, trip_id, route_id, lat, lon, ts]
--- per bus. Sightings/ghost history is derived from these snapshots,
--- so the write cost per poll is one row regardless of fleet size.
+-- poll_snapshots: one row per category per successful poll. `vehicles`
+-- holds a compact JSON array of [vehicle_id, trip_id, route_id, lat,
+-- lon, ts] per bus. Sightings/ghost history is derived from these
+-- snapshots, so the write cost is one row regardless of fleet size.
 --
 -- trip_sightings is retained (read-only) from the earlier recorder
 -- design; the worker no longer upserts into it.
+--
+-- Migration note: existing single-category tables were migrated via
+-- migrate-categories.sql (category backfilled as rapid-bus-kl).
 
 CREATE TABLE IF NOT EXISTS poll_snapshots (
-  poll_ts      INTEGER PRIMARY KEY,       -- unix seconds, feed poll time
+  poll_ts      INTEGER NOT NULL,          -- unix seconds, feed poll time
+  category     TEXT    NOT NULL,          -- rapid-bus-kl | rapid-bus-mrtfeeder
   service_date TEXT    NOT NULL,          -- Malaysia civil date, YYYY-MM-DD
-  vehicles     TEXT    NOT NULL           -- compact JSON array
+  vehicles     TEXT    NOT NULL,          -- compact JSON array
+  PRIMARY KEY (poll_ts, category)
 );
 
 CREATE INDEX IF NOT EXISTS idx_snapshots_date
   ON poll_snapshots (service_date, poll_ts);
 
--- polls: one row per cron run, success or failure. The gap between
--- consecutive polls (or failed rows) tells the app which hours have
--- real recording coverage, and powers "based on X hours of data".
+-- polls: one row per category per cron run, success or failure. The gap
+-- between consecutive polls (or failed rows) tells the app which hours
+-- have real recording coverage, and powers "based on X hours of data".
 
 CREATE TABLE IF NOT EXISTS polls (
-  poll_ts       INTEGER PRIMARY KEY,       -- unix seconds, run start
-  ok            INTEGER NOT NULL,          -- 1 feed fetched+stored, 0 failed
-  vehicle_count INTEGER,                   -- distinct trips written (null on failure)
-  error         TEXT                       -- short message, null on success
+  poll_ts       INTEGER NOT NULL,         -- unix seconds, run start
+  category      TEXT    NOT NULL,         -- rapid-bus-kl | rapid-bus-mrtfeeder
+  ok            INTEGER NOT NULL,         -- 1 feed fetched+stored, 0 failed
+  vehicle_count INTEGER,                  -- vehicles written (null on failure)
+  error         TEXT,                     -- short message, null on success
+  PRIMARY KEY (poll_ts, category)
 );
 
 CREATE INDEX IF NOT EXISTS idx_polls_ts ON polls (poll_ts DESC);

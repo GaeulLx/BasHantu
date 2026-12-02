@@ -11,8 +11,14 @@
 import bindings from "gtfs-realtime-bindings";
 const { FeedMessage } = bindings.transit_realtime;
 
-const REALTIME_URL =
-  "https://api.data.gov.my/gtfs-realtime/vehicle-position/prasarana?category=rapid-bus-kl";
+const CATEGORIES = ["rapid-bus-kl", "rapid-bus-mrtfeeder"];
+
+const REALTIME_URLS = {
+  "rapid-bus-kl":
+    "https://api.data.gov.my/gtfs-realtime/vehicle-position/prasarana?category=rapid-bus-kl",
+  "rapid-bus-mrtfeeder":
+    "https://api.data.gov.my/gtfs-realtime/vehicle-position/prasarana?category=rapid-bus-mrtfeeder",
+};
 
 // Malaysia is UTC+8 all year; the whole country shares one civil date.
 const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -28,20 +34,20 @@ function startOfMalaysiaDay() {
   return Math.floor((Date.now() + MYT_OFFSET_MS) / 86400000) * 86400 - 8 * 3600;
 }
 
-async function recordPoll(db, { ok, vehicleCount = null, error = null }) {
+async function recordPoll(db, category, { ok, vehicleCount = null, error = null }) {
   const nowSec = Math.floor(Date.now() / 1000);
   // Upsert: two runs in the same wall-clock second merge instead of
   // crashing the worker. Success (ok=1) wins over a failure if both occur.
   await db
     .prepare(
-      `INSERT INTO polls (poll_ts, ok, vehicle_count, error)
-       VALUES (?, ?, ?, ?)
-       ON CONFLICT (poll_ts) DO UPDATE SET
+      `INSERT INTO polls (poll_ts, category, ok, vehicle_count, error)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (poll_ts, category) DO UPDATE SET
          ok            = MAX(ok, excluded.ok),
          vehicle_count = COALESCE(excluded.vehicle_count, vehicle_count),
          error         = CASE WHEN excluded.ok = 1 THEN NULL ELSE excluded.error END`
     )
-    .bind(nowSec, ok ? 1 : 0, vehicleCount, error)
+    .bind(nowSec, category, ok ? 1 : 0, vehicleCount, error)
     .run();
 }
 
@@ -52,14 +58,14 @@ function toUnixSec(value, fallback) {
 }
 
 /**
- * Fetch and decode the realtime feed. Retries once after a short delay
+ * Fetch and decode one realtime feed. Retries once after a short delay
  * on transient failures (429 rate-limit, 5xx, network error) since the
  * public endpoint rate-limits bursty callers. Throws otherwise.
  */
 const RETRY_DELAY_MS = 750;
 
-async function fetchOnce() {
-  const resp = await fetch(REALTIME_URL, {
+async function fetchOnce(url) {
+  const resp = await fetch(url, {
     headers: { "User-Agent": "BasHantu/1.0 (hackathon)" },
   });
   if (!resp.ok) {
@@ -81,13 +87,13 @@ function isRetryable(e) {
   return /HTTP (429|5\d\d)/.test(e.message) || /fetch failed|network/i.test(e.message);
 }
 
-async function fetchFeed() {
+async function fetchFeed(url) {
   try {
-    return await fetchOnce();
+    return await fetchOnce(url);
   } catch (e) {
     if (!isRetryable(e)) throw e;
     await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
-    return await fetchOnce();
+    return await fetchOnce(url);
   }
 }
 
@@ -119,39 +125,45 @@ function buildSnapshot(feed) {
 }
 
 /** Write the snapshot row for a successful poll. */
-async function writeSnapshot(db, snap) {
+async function writeSnapshot(db, category, snap) {
   await db
     .prepare(
-      `INSERT INTO poll_snapshots (poll_ts, service_date, vehicles)
-       VALUES (?, ?, ?)
-       ON CONFLICT (poll_ts) DO UPDATE SET
+      `INSERT INTO poll_snapshots (poll_ts, category, service_date, vehicles)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (poll_ts, category) DO UPDATE SET
          service_date = excluded.service_date,
          vehicles     = excluded.vehicles`
     )
-    .bind(snap.pollTs, snap.serviceDate, snap.json)
+    .bind(snap.pollTs, category, snap.serviceDate, snap.json)
     .run();
 }
 
-/** Cron entry point: poll, record, snapshot. Always writes a polls row. */
+/**
+ * Cron entry point: poll each category in sequence (kl then mrtfeeder),
+ * snapshot each, record each result in polls. One feed request plus at
+ * most one retry per category keeps us under 4 requests/minute total.
+ */
 export async function scheduled(event, env, ctx) {
   const db = env.DB;
-  try {
-    const feed = await fetchFeed();
-    const snap = buildSnapshot(feed);
-    await writeSnapshot(db, snap);
-    await recordPoll(db, {
-      ok: true,
-      vehicleCount: snap.vehicles.length,
-      error: null,
-    });
-  } catch (e) {
-    // The polls row must land even if everything above failed — a missing
-    // row is indistinguishable from a recorder crash, so this write is
-    // attempted first and failures of the error-recorder itself are
-    // retried once. If it still fails, the worker throws so wrangler
-    // tail / dashboards surface the run as errored.
-    const message = String(e && e.message ? e.message : e).slice(0, 200);
-    await recordPoll(db, { ok: false, vehicleCount: 0, error: message });
+  for (const category of CATEGORIES) {
+    try {
+      const feed = await fetchFeed(REALTIME_URLS[category]);
+      const snap = buildSnapshot(feed);
+      await writeSnapshot(db, category, snap);
+      await recordPoll(db, category, {
+        ok: true,
+        vehicleCount: snap.vehicles.length,
+        error: null,
+      });
+    } catch (e) {
+      // The polls row must land even if everything above failed — a missing
+      // row is indistinguishable from a recorder crash, so this write is
+      // attempted first and failures of the error-recorder itself are
+      // retried once. If it still fails, the worker throws so wrangler
+      // tail / dashboards surface the run as errored.
+      const message = String(e && e.message ? e.message : e).slice(0, 200);
+      await recordPoll(db, category, { ok: false, vehicleCount: 0, error: message });
+    }
   }
 }
 
@@ -205,6 +217,26 @@ export default {
         .bind(malaysiaDate(Math.floor(Date.now() / 1000)))
         .first();
 
+      // Last vehicle count per category, from the newest polls row per
+      // category (any outcome — failures report 0 with an error).
+      const catRows = await env.DB.prepare(
+        `SELECT category, poll_ts, ok, vehicle_count, error
+         FROM polls
+         WHERE poll_ts = (SELECT MAX(poll_ts) FROM polls p2 WHERE p2.category = polls.category)
+         ORDER BY category`
+      ).all();
+      const categories = Object.fromEntries(
+        (catRows.results ?? []).map((r) => [
+          r.category,
+          {
+            last_poll_ts: r.poll_ts,
+            ok: r.ok === 1,
+            vehicle_count: r.vehicle_count,
+            error: r.error,
+          },
+        ])
+      );
+
       const ageSec = row && row.last_poll_ts
         ? Math.floor(Date.now() / 1000) - row.last_poll_ts
         : null;
@@ -216,6 +248,7 @@ export default {
         last_poll_age_sec: ageSec,
         last_vehicle_count: row ? row.last_vehicle_count : null,
         last_error: row ? row.last_error : null,
+        categories,
         snapshots_today: row ? row.snapshots_today : null,
         latest_service_date: row ? row.latest_service_date : null,
         total_polls: row ? row.total_polls : 0,
