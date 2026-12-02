@@ -1,0 +1,22 @@
+# Secrets and local config — never commit these
+.env
+.env.*
+*.pem
+*.key
+wrangler.toml.local
+.dev.vars*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Node
+node_modules/
+.wrangler/
+.dev.vars
+
+# Data / snapshots (large, regenerable)
+data/
+*.zip
+snapshots/
