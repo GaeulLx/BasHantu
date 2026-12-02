@@ -10,6 +10,8 @@
 
 import bindings from "gtfs-realtime-bindings";
 const { FeedMessage } = bindings.transit_realtime;
+import { handleT815 } from "./api.js";
+import indexHtml from "./page.js";
 
 const CATEGORIES = ["rapid-bus-kl", "rapid-bus-mrtfeeder"];
 
@@ -262,6 +264,14 @@ export default {
         })),
       };
       return Response.json(body);
+    }
+    if (url.pathname === "/api/t815") {
+      return handleT815(request, env);
+    }
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      return new Response(indexHtml, {
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
     }
     return new Response("Bas Hantu recorder. GET /health for status.\n", {
       status: 404,

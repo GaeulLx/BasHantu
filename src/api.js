@@ -1,0 +1,283 @@
+// Bas Hantu — T815 core API.
+//
+// All data comes from D1 (app_config.t815_static for the timetable,
+// poll_snapshots for live positions). The public data.gov.my feed is
+// never called from here — the recorder owns that.
+//
+// Route shape: T815 is a one-way loop, MRT Phileo Damansara -> UM
+// circuit -> Phileo. Rider journey modeled: board KK10 (stop
+// 12000801, sequence 14), alight Phileo (stop 12000750, sequence 28).
+
+export const BOARDING_STOP_ID = "12000801"; // KOLEJ KEDIAMAN KESEPULUH (KK10)
+export const BOARDING_SEQ = 14;
+export const ALIGHT_STOP_ID = "12000750"; // MRT PHILEO DAMANSARA PINTU A
+export const ALIGHT_SEQ = 28;
+
+const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+const WEEKDAY_FULL = [
+  "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+];
+
+function malaysiaDateParts(unixSec) {
+  const d = new Date(unixSec * 1000 + MYT_OFFSET_MS);
+  return {
+    date: d.toISOString().slice(0, 10).replace(/-/g, ""),
+    weekday: WEEKDAY_FULL[d.getUTCDay()],
+  };
+}
+
+function secOfDayMYT(unixSec) {
+  const d = new Date(unixSec * 1000 + MYT_OFFSET_MS);
+  return d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds();
+}
+
+function fmtHM(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+/**
+ * Does service_id run on this Malaysia civil date?
+ * calendar: weekday flags + date range; calendar_dates: exception_type
+ * 1 = added, 2 = removed. mrtfeeder has no route-level colors etc.
+ */
+export function serviceRunsOn(serviceId, dateStr, weekday, calendar, calendarDates) {
+  let runs = null;
+  for (const c of calendar) {
+    if (c.service_id !== serviceId) continue;
+    if (dateStr < c.start_date || dateStr > c.end_date) {
+      runs = false;
+      break;
+    }
+    runs = c[weekday] === "1";
+    break;
+  }
+  for (const cd of calendarDates) {
+    if (cd.service_id === serviceId && cd.date === dateStr) {
+      runs = cd.exception_type === "1";
+    }
+  }
+  return runs === true;
+}
+
+/**
+ * Next N scheduled T815 trips that reach KK10 at/after `nowSec`.
+ * Each carries scheduled times at boarding (seq 14) and alight (seq 28).
+ */
+export function nextTrips(cfg, nowSec, n = 5) {
+  const { date, weekday } = malaysiaDateParts(nowSec);
+  const nowSecOfDay = secOfDayMYT(nowSec);
+
+  const out = [];
+  for (const t of cfg.trips) {
+    if (!serviceRunsOn(t.service_id, date, weekday, cfg.calendar, cfg.calendar_dates)) {
+      continue;
+    }
+    const arriveKK10 = t.start_sec + t.offsets[BOARDING_SEQ - 1];
+    const arrivePhileo = t.start_sec + t.offsets[ALIGHT_SEQ - 1];
+    if (arriveKK10 < nowSecOfDay) continue; // already passed KK10
+    out.push({
+      trip_id: t.trip_id,
+      service_id: t.service_id,
+      sched_arrive_kk10: arriveKK10,
+      sched_arrive_phileo: arrivePhileo,
+    });
+  }
+  // trips.txt order is not chronological; sort before slicing
+  out.sort((a, b) => a.sched_arrive_kk10 - b.sched_arrive_kk10);
+  return out.slice(0, n);
+}
+
+/**
+ * Find this trip's bus in the latest mrtfeeder snapshot(s).
+ * Returns { vehicle, snapshot_age_sec } or null. Looks back up to
+ * 3 snapshots (with D1 gaps in mind) but only accepts a sighting whose
+ * own timestamp is within 10 minutes.
+ */
+export async function findVehicle(db, tripId, nowSec) {
+  const rows = await db
+    .prepare(
+      `SELECT poll_ts, vehicles FROM poll_snapshots
+       WHERE category = 'rapid-bus-mrtfeeder'
+       ORDER BY poll_ts DESC LIMIT 3`
+    )
+    .all();
+  for (const r of rows.results ?? []) {
+    const vehicles = JSON.parse(r.vehicles);
+    for (const v of vehicles) {
+      if (v[1] !== tripId) continue;
+      const age = nowSec - v[5];
+      if (age > 600) continue; // stale sighting, keep looking
+      return { vehicle: v, snapshot_ts: r.poll_ts, age };
+    }
+  }
+  return null;
+}
+
+/**
+ * Project the bus onto the trip's stop sequence by nearest-stop distance,
+ * then interpolate progress by distance along the ordered stop polyline.
+ * Returns { seq, frac_between, delay_sec, passed_kk10 } | null.
+ */
+export function projectOntoTrip(cfg, trip, vehicle) {
+  const lat = vehicle[3];
+  const lon = vehicle[4];
+  if (lat == null || lon == null) return null;
+  const stops = cfg.stops;
+
+  // distance to each stop; find nearest two consecutive stops
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) * 111320; // rough meters
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < stops.length; i++) {
+    const d = Math.hypot(lat - stops[i].lat, lon - stops[i].lon);
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  // nearest stop index is 0-based; stop_sequence = i+1
+  const seq = best + 1;
+  const passedKK10 = seq > BOARDING_SEQ;
+
+  // scheduled time at the bus's nearest stop
+  const offs = trip.offsets;
+  const schedAtStop = offs[Math.min(best, offs.length - 1)];
+  const busTs = vehicle[5];
+  // delay: compare bus time-of-day vs scheduled time-of-day at position
+  const d = new Date((busTs + 8 * 3600) * 1000);
+  const busSecOfDay = d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds();
+  const schedSecOfDay = trip.start_sec + schedAtStop;
+  let delay = busSecOfDay - schedSecOfDay;
+  // wrap-around guard (bus near midnight)
+  if (delay > 43200) delay -= 86400;
+  if (delay < -43200) delay += 86400;
+
+  return { seq, delay_sec: Math.round(delay), passed_kk10: passedKK10, near_stop: stops[best].name };
+}
+
+/**
+ * Status label per the design's ghost watch list:
+ * - Detected: seen on GPS, on/ahead of schedule (delay <= 5 min)
+ * - Delayed: seen, running >= 5 min behind
+ * - Not detected: no GPS match for the trip (never say "cancelled")
+ * - Insufficient data: recorder gap (no recent snapshots at all)
+ */
+export function statusFor(found, proj, snapshotInfo) {
+  if (!snapshotInfo.hasRecentData) return "Insufficient data";
+  if (!found) return "Not detected";
+  if (!proj) return "Detected";
+  if (proj.delay_sec > 300) return "Delayed";
+  return "Detected";
+}
+
+/** GET /api/t815?deadline=HH:MM (MYT). Returns trips + verdict. */
+export async function handleT815(request, env) {
+  const url = new URL(request.url);
+  const deadlineStr = url.searchParams.get("deadline"); // "HH:MM"
+  const cfgRow = await env.DB.prepare(
+    "SELECT value, updated_ts FROM app_config WHERE key = 't815_static'"
+  ).first();
+  if (!cfgRow) {
+    return Response.json({ error: "timetable not loaded" }, { status: 503 });
+  }
+  const cfg = JSON.parse(cfgRow.value);
+  const nowSec = Math.floor(Date.now() / 1000);
+
+  // recorder health: any successful mrtfeeder poll within 5 min?
+  const lastOk = await env.DB.prepare(
+    `SELECT MAX(poll_ts) AS t FROM polls WHERE category = 'rapid-bus-mrtfeeder' AND ok = 1`
+  ).first();
+  const hasRecentData = lastOk && lastOk.t && nowSec - lastOk.t < 300;
+
+  const trips = nextTrips(cfg, nowSec, 5);
+  const detailed = [];
+  for (const t of trips) {
+    const found = await findVehicle(env.DB, t.trip_id, nowSec);
+    const proj = found ? projectOntoTrip(cfg, cfg.trips.find((x) => x.trip_id === t.trip_id), found.vehicle) : null;
+    const status = statusFor(found, proj, { hasRecentData });
+    const eta_kk10 = proj && !proj.passed_kk10 && proj.delay_sec
+      ? t.sched_arrive_kk10 + proj.delay_sec
+      : t.sched_arrive_kk10;
+    detailed.push({
+      trip_id: t.trip_id,
+      sched_arrive_kk10: t.sched_arrive_kk10,
+      sched_arrive_kk10_hm: fmtHM(t.sched_arrive_kk10),
+      sched_arrive_phileo: t.sched_arrive_phileo,
+      sched_arrive_phileo_hm: fmtHM(t.sched_arrive_phileo),
+      eta_arrive_kk10_hm: fmtHM(eta_kk10),
+      status,
+      delay_min: proj ? Math.round(proj.delay_sec / 60) : null,
+      passed_kk10: proj ? proj.passed_kk10 : false,
+      bus_near: proj ? proj.near_stop : null,
+      bus_seen_age_sec: found ? found.age : null,
+    });
+  }
+
+  // deadline parse
+  let deadlineSec = null;
+  let deadlineValid = false;
+  if (deadlineStr && /^\d{1,2}:\d{2}$/.test(deadlineStr)) {
+    const [h, m] = deadlineStr.split(":").map(Number);
+    if (h < 24 && m < 60) {
+      deadlineSec = h * 3600 + m * 60;
+      deadlineValid = true;
+    }
+  }
+
+  // verdict: if any trip (Detected or Delayed) reaches Phileo by deadline -> Wait
+  let verdict, reason;
+  const best = detailed.find(
+    (t) =>
+      (t.status === "Detected" || t.status === "Delayed") &&
+      deadlineValid &&
+      (t.status === "Delayed"
+        ? t.sched_arrive_phileo + (t.delay_min || 0) * 60
+        : t.sched_arrive_phileo) <= deadlineSec + 240 // 4 min buffer at MRT
+  );
+  if (!deadlineValid) {
+    verdict = "Enter a deadline to get a verdict";
+    reason = "Showing next scheduled trips without a deadline.";
+  } else if (best) {
+    verdict = "Wait";
+    reason = `${best.status === "Delayed" ? "A delayed" : "The next"} bus should get you to Phileo by ${fmtHM(
+      best.status === "Delayed"
+        ? best.sched_arrive_phileo + (best.delay_min || 0) * 60
+        : best.sched_arrive_phileo
+    )}, before your ${fmtHM(deadlineSec)} deadline.`;
+  } else if (detailed.length === 0) {
+    verdict = "No more buses today";
+    reason = "The T815 timetable has no more trips reaching KK10 today.";
+  } else {
+    const nextAny = detailed.find(
+      (t) => t.status === "Detected" || t.status === "Delayed"
+    );
+    if (nextAny && nextAny.status === "Not detected") {
+      verdict = "Consider Grab";
+      reason = "Next scheduled buses are not showing on GPS (possible ghost bus) and would miss your deadline anyway.";
+    } else if (nextAny) {
+      verdict = "Consider Grab";
+      reason = `Earliest GPS-confirmed arrival at Phileo is ${fmtHM(
+        nextAny.status === "Delayed"
+          ? nextAny.sched_arrive_phileo + (nextAny.delay_min || 0) * 60
+          : nextAny.sched_arrive_phileo
+      )}, after your ${fmtHM(deadlineSec)} deadline.`;
+    } else {
+      verdict = "Consider Grab";
+      reason = "No live GPS data for upcoming trips; can't confirm any bus makes your deadline.";
+    }
+  }
+
+  return Response.json({
+    now_ts: nowSec,
+    deadline: deadlineStr ?? null,
+    service_note: "T815 is a one-way loop; no direct alternative bus on this route",
+    verdict,
+    reason,
+    trips: detailed,
+    data: {
+      live_source: "D1 poll_snapshots (recorder)",
+      timetable_updated_ts: cfgRow.updated_ts,
+      recorder_live: hasRecentData,
+    },
+  });
+}
