@@ -86,27 +86,31 @@ async function fetchFeed() {
   }
 }
 
-/** Upsert one row per (service_date, trip_id); returns rows written. */
+/** Upsert one row per (service_date, trip_id, vehicle_id); returns rows written. */
 async function upsertSightings(db, feed) {
   const feedTs = toUnixSec(feed.header.timestamp, Math.floor(Date.now() / 1000));
   const serviceDate = malaysiaDate(feedTs);
 
-  // Collate per trip: many vehicles share a trip on headway-based routes.
-  // A vehicle seen again within a poll just updates last_seen/position.
-  const byTrip = new Map();
+  // One record per bus, not per trip: several vehicles run the same
+  // trip_id simultaneously on headway-based routes, and a single
+  // last-position per trip would average them together.
+  const byKey = new Map();
   for (const entity of feed.entity ?? []) {
     if (entity.vehicle === undefined) continue;
     const v = entity.vehicle;
     if (v.trip === undefined || !v.trip.tripId) continue;
 
     const tripId = v.trip.tripId;
+    const vehicleId = v.vehicle !== undefined && v.vehicle.id ? v.vehicle.id : "";
     const routeId = v.trip.routeId ?? "";
     const vehicleTs = toUnixSec(v.timestamp, feedTs);
-    const prev = byTrip.get(tripId);
+    const key = `${tripId}|${vehicleId}`;
 
+    const prev = byKey.get(key);
     if (prev === undefined) {
-      byTrip.set(tripId, {
+      byKey.set(key, {
         tripId,
+        vehicleId,
         routeId,
         firstSeenTs: vehicleTs,
         lastSeenTs: vehicleTs,
@@ -130,18 +134,18 @@ async function upsertSightings(db, feed) {
     }
   }
 
-  if (byTrip.size === 0) return 0;
+  if (byKey.size === 0) return 0;
 
-  // Single D1 batch: one statement per distinct trip, executed in one round
+  // Single D1 batch: one statement per sighted bus, executed in one round
   // trip. Observations accumulate on every sighted poll.
-  const stmts = [...byTrip.values()].map((s) =>
+  const stmts = [...byKey.values()].map((s) =>
     db
       .prepare(
         `INSERT INTO trip_sightings
-           (service_date, trip_id, route_id, first_seen_ts, last_seen_ts,
-            last_lat, last_lon, observations)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (service_date, trip_id) DO UPDATE SET
+           (service_date, trip_id, vehicle_id, route_id,
+            first_seen_ts, last_seen_ts, last_lat, last_lon, observations)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (service_date, trip_id, vehicle_id) DO UPDATE SET
            last_seen_ts = excluded.last_seen_ts,
            last_lat   = COALESCE(excluded.last_lat, last_lat),
            last_lon   = COALESCE(excluded.last_lon, last_lon),
@@ -150,6 +154,7 @@ async function upsertSightings(db, feed) {
       .bind(
         serviceDate,
         s.tripId,
+        s.vehicleId,
         s.routeId,
         s.firstSeenTs,
         s.lastSeenTs,
@@ -159,7 +164,7 @@ async function upsertSightings(db, feed) {
       )
   );
   await db.batch(stmts);
-  return byTrip.size;
+  return byKey.size;
 }
 
 /** Cron entry point: poll, record, upsert. Always writes a polls row. */
