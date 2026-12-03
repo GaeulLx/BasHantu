@@ -1,0 +1,133 @@
+// semantic render check: drive the real renderPlan via the favorite-start
+// vm sandbox harness, feeding fixture-like payloads, asserting on HTML
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import test from "node:test";
+import assert from "node:assert";
+
+const appSrc = readFileSync(new URL("/Users/luxpropertyrealty/Documents/Codex/2026-12-03/referenced-chatgpt-conversation-this-is-an/work/BasHantu/public/app.js", import.meta.url), "utf8");
+const elements = {};
+function makeEl(id) {
+  const e = {
+    id, value: "", textContent: "", innerHTML: "", dataset: {},
+    disabled: false, options: [], selectedOptions: [], children: [],
+    hidden: false, _focused: false,
+    classList: { _s: new Set(),
+      add(...c) { c.forEach(x => e.classList._s.add(x)); },
+      remove(...c) { c.forEach(x => e.classList._s.delete(x)); },
+      toggle(c, v) { v ? e.classList._s.add(c) : e.classList._s.delete(c); },
+      contains(c) { return e.classList._s.has(c); } },
+    focus() { e._focused = true; },
+    addEventListener() {}, removeLayer() {}, setView() {},
+    querySelector: () => makeEl(id + "-c"),
+    querySelectorAll: () => [],
+  };
+  return e;
+}
+for (const id of ["favcard","fav-name","fav-sub","fav-editor","fav-input","fav-ac",
+  "from-input","from-ac","to-input","to-ac","plan-deadline","plan-go","plan-verdict",
+  "plan-results","plan-status","profile","verdict","trips","status","deadline","go",
+  "mb-from","mb-to","mb-chips","mb-route-chip","mb-note","farebox","recordbar",
+  "f-price","f-basis","f-saved","f-src","record-q","rs-t815","rs-t789","route-stat",
+  "chips","map","m-total","m-count","m-saved","m-chart","explist","exp-empty",
+  "fav-edit","fav-main","dialog-text","confirm-dialog"]) elements[id] = makeEl(id);
+const storage = new Map();
+const sandbox = {
+  console, setInterval: () => 0, setTimeout: (f) => 0, clearTimeout: () => {},
+  document: { getElementById: (id) => elements[id] ?? makeEl(id), querySelector: () => makeEl("q"),
+    createElement: () => makeEl("c") },
+  localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,String(v)), removeItem: k => storage.delete(k) },
+  navigator: { geolocation: undefined },
+  fetch: async () => ({ ok: true, json: async () => ({}) }),
+  URL, URLSearchParams, Date, Math, JSON, Object, Array, String, Number, Boolean,
+  isNaN, Promise, encodeURIComponent, decodeURIComponent, RegExp, Set, Map, Error,
+};
+vm.createContext(sandbox);
+vm.runInContext(appSrc, sandbox, { filename: "app.js" });
+const run = (e) => vm.runInContext(e, sandbox);
+
+const KK5 = { stops: [
+  { stop_id: "12000799", name: "KOLEJ KEDIAMAN KELIMA", dist_m: 0, walk_min: 1, walk_sec: 30 },
+  { stop_id: "12000801", name: "KOLEJ KEDIAMAN KESEPULUH", dist_m: 250, walk_min: 3, walk_sec: 200 },
+]};
+const SENTRAL = { stops: [
+  { stop_id: "1001511", name: "KL SENTRAL", dist_m: 420, walk_min: 6, walk_sec: 336 },
+]};
+
+const scenarios = {
+  "KK5 -> KL Sentral (shuttle hint, no route, walk slower)": {
+    verdict: "Consider Grab",
+    reason: "No bus reaches this destination — consider Grab.",
+    pickup: KK5, destination: SENTRAL, routes: [], itineraries: [], manual_sequence: null,
+    shuttle_guidance: [{ label: "UM campus shuttle (guidance only): Shuttle B",
+      via: "reported to serve KOLEJ KEDIAMAN KELIMA (KK5) (0 m away)",
+      links: [{ text: "Faculty of Engineering — getting here", url: "https://engine.um.edu.my/getting-here" }] }],
+    walk: { walk_min: 47, walk_dist_m: 3520, bus_min: null, walking_faster: false, walking_note: null },
+  },
+  "KK5 -> Mid Valley (no direct, manual sequence present)": {
+    verdict: "Guidance",
+    reason: "No direct bus found, but a scheduled 2-bus option exists.",
+    pickup: KK5, destination: { stops: [{ stop_id: "1002029", name: "KL2147 MIDVALLEY NORTH COURT", dist_m: 30, walk_min: 1, walk_sec: 30 }] },
+    routes: [], itineraries: [],
+    manual_sequence: { label: "Via UM shuttle", summary: "Campus shuttle + T789 + T788 to Mid Valley",
+      modes: [{mode:"shuttle",label:"UM campus shuttle"},{mode:"walk",label:"Walk"},{mode:"bus",label:"Bus T789"},{mode:"transfer",label:"Transfer"},{mode:"bus",label:"Bus T788"}],
+      steps: ["Check the UM campus shuttle is running today.", "Take the shuttle toward the campus hub."],
+      links: [{ text: "Faculty of Engineering — getting here", url: "https://engine.um.edu.my/getting-here" }],
+      fully_timed: false, note: "Manual guidance." },
+    shuttle_guidance: [], walk: { walk_min: 40, walk_dist_m: 3000, bus_min: null, walking_faster: false, walking_note: null },
+  },
+  "error (fetch/API failure)": { error: "API error (503)" },
+  "walk-only win": {
+    verdict: "Consider walking", reason: "Walking may be faster: about 9 min.",
+    pickup: KK5, destination: { stops: [{ stop_id: "x", name: "PARK", dist_m: 600, walk_min: 8, walk_sec: 480 }] },
+    routes: [], itineraries: [], manual_sequence: null, shuttle_guidance: [],
+    walk: { walk_min: 9, walk_dist_m: 680, bus_min: 14, walking_faster: true, walking_note: "Walking may be faster: about 9 min." },
+  },
+};
+
+let fails = 0;
+for (const [name, d] of Object.entries(scenarios)) {
+  elements["plan-results"].innerHTML = "";
+  elements["plan-verdict"].classList.add("hidden");
+  run(`planFrom = null; planTo = null;`);
+  run(`renderPlan(${JSON.stringify(d)}, document.getElementById("plan-verdict"), document.getElementById("plan-results"), document.getElementById("plan-status"))`);
+  const html = elements["plan-results"].innerHTML;
+  const checks = [];
+  const has = (re, ok = true, msg = "") => checks.push({ re: re.source ?? re, ok: ok === re.test(html), msg });
+  if (d.error) {
+    // error renders in the verdict element, results stay empty
+    // verdict element (stub's querySelector returns a fresh stub) — the
+    // real contract is: results HTML stays empty and mentions no Grab
+    checks.push({ re: "results empty on error", ok: html.length === 0, msg: "" });
+    has(/Grab/, false, "error must not say Grab");
+    has(/nearby stops/i, false, "error shows no nearby block");
+  } else if (d.routes?.length || d.itineraries?.length) {
+    has(/route-chip/);
+  } else if (d.manual_sequence) {
+    has(/No transit route found/, false, "no no-route card when manual option exists");
+    has(/Via UM shuttle/);
+    has(/mode-chip/); has(/Check shuttle times/);
+    has(/details class="disclose"/); has(/Steps and official info/);
+    has(/Consider Grab/i, false, "manual option suppresses Grab");
+  } else if (d.walk?.walking_faster) {
+    has(/Walking is likely fastest/);
+    has(/walkline/);
+    has(/Consider Grab/i, false, "walk win suppresses Grab");
+    has(/Walking is likely fastest/); has(/About \d+ min/);
+    has(/Consider Grab/i, false, "walk-only suppresses Grab");
+  } else if (/Grab/.test(d.verdict)) {
+    has(/No transit route found/);
+    has(/Consider Grab for this journey\./);
+    has(/Shuttle info/); has(/KL SENTRAL/); has(/KOLEJ KEDIAMAN KELIMA/);
+    has(/Shuttle info/); has(/engine\.um\.edu\.my/);
+    has(/No transit route found[\s\S]*No transit route found/, false, "no duplicate verdict");
+    has(/no bus reaches/i, false, "no duplicated backend reason paragraph");
+  }
+  // layout: narrow mobile is pure CSS, but check the classes exist
+  if (!d.error) has(/disclose near-disclose|trip planroute|noroute/);
+  for (const c of checks) if (!c.ok) { fails++; console.log(`FAIL [${name}] /${c.re}/ — ${c.msg}`); }
+  console.log(`${fails ? "…checked" : "ok"}: ${name} (${html.length} chars)`);
+}
+test("rendered fixtures: compact card, disclosure, walk/manual/error states", () => {
+  assert.equal(fails, 0, `${fails} semantic check(s) failed`);
+});

@@ -612,9 +612,12 @@ function renderPlan(d, vEl, rEl, sEl) {
         <span>${esc(m.label)}</span>
       </span>`).join("");
     const steps = (ms.steps || []).map((st, i) => `
-      <div class="dep"><span class="dep-t mono">${i + 1}</span><span class="dep-arr" style="text-align:left;margin-left:0">${esc(st)}</span></div>`).join("");
+      <div class="dep"><span class="dep-t mono">${i + 1}</span><span class="dep-arr">${esc(st)}</span></div>`).join("");
     const links = (ms.links || []).map((l) =>
       `<a class="manual-link" href="${esc(l.url)}" rel="noopener">${esc(l.text)}</a>`).join("");
+    // progressive disclosure: icon summary + mode chips + check-times
+    // visible; steps and secondary info only if the rider wants them
+    const hasDetail = steps.length > 0 || links.length > 0;
     return `
       <div class="trip planroute manual">
         <div class="t-top">
@@ -622,52 +625,87 @@ function renderPlan(d, vEl, rEl, sEl) {
                <span class="rname">${esc(ms.summary ?? "")}</span></div>
         </div>
         <div class="mode-row">${modes || ""}</div>
-        <div class="deps">${steps}</div>
         <div class="manual-actions">
           <a class="ghostb sm manual-check" href="${esc((ms.links || [])[0]?.url ?? "#")}" rel="noopener">
             <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> Check shuttle times
           </a>
-          ${links ? `<span class="manual-links">${links}</span>` : ""}
         </div>
-        <div class="t-detail">${esc(ms.note ?? "")}</div>
+        ${hasDetail ? `
+        <details class="disclose">
+          <summary>Steps and official info</summary>
+          <div class="deps">${steps}</div>
+          ${links ? `<div class="manual-links">${links}</div>` : ""}
+          <div class="t-detail">${esc(ms.note ?? "")}</div>
+        </details>` : `<div class="t-detail">${esc(ms.note ?? "")}</div>`}
       </div>`;
   };
 
-  rEl.innerHTML =
-    (d.itineraries || []).map(itineraryCard).join("") +
-    (d.routes || []).map(routeCard).join("") +
-    (d.manual_sequence ? manualCard(d.manual_sequence) : "") +
-    (d.shuttle_guidance || []).map((g) =>
-      `<div class="nearest"><span class="nk">${esc(g.label)}</span> ${esc(g.via)} · <a href="${esc(g.links?.[0]?.url ?? "#")}" rel="noopener">${esc(g.links?.[0]?.text ?? "official info")}</a> · check operating status with UM</div>`
-    ).join("");
+  // one collapsed native Nearby-stops disclosure covering both ends
+  const nearList = (stops) => stops.slice(0, 3).map(s =>
+    `<li>${esc(s.name)} — ${esc(s.dist_m)} m, ${esc(s.walk_min)} min walk</li>`).join("");
+  const hasNear = !!(d.pickup?.stops?.length || d.destination?.stops?.length);
 
-  // nearest stops around each endpoint (coordinate mode)
-  const near = [];
-  if (d.pickup?.stops?.length) {
-    near.push(`<div class="nearest"><span class="nk">Near pickup</span> ` +
-      d.pickup.stops.slice(0, 3).map(s =>
-        `${esc(s.name)} (${esc(s.dist_m)} m, ${esc(s.walk_min)} min walk)`).join(" · ") + "</div>");
-  }
-  if (d.destination?.stops?.length) {
-    near.push(`<div class="nearest"><span class="nk">Near destination</span> ` +
-      d.destination.stops.slice(0, 3).map(s =>
-        `${esc(s.name)} (${esc(s.dist_m)} m, ${esc(s.walk_min)} min walk)`).join(" · ") + "</div>");
-  }
-  if (near.length) {
-    rEl.innerHTML = near.join("") + rEl.innerHTML;
-  }
+  const noRouteCard = () => {
+    // Consider Grab is a short secondary line ONLY when the API's
+    // fallback actually applies; walking/shuttle/guidance states don't
+    const grabApplies = /Grab/i.test(d.verdict ?? "")
+      || (!d.walk?.walking_faster && !d.manual_sequence && !/walk/i.test(d.verdict ?? ""));
+    const walk = d.walk?.walking_faster && d.walk.walk_min != null
+      ? `Walking is about ${esc(d.walk.walk_min)} min (${esc(d.walk.walk_dist_m)} m straight-line, approximate).`
+      : "";
+    // partial shuttle hint kept in the disclosure even with no nearby stops
+    const hint = (d.shuttle_guidance || []).map((g) =>
+      `<div class="dep"><span class="dep-arr">${esc(g.label)} — ${esc(g.via)}. <a href="${esc(g.links?.[0]?.url ?? "#")}" rel="noopener">${esc(g.links?.[0]?.text ?? "official info")}</a></span></div>`).join("");
+    const nearSections =
+      (d.pickup?.stops?.length ? `<div class="nk">Near pickup</div><ul class="near-list">${nearList(d.pickup.stops)}</ul>` : "") +
+      (d.destination?.stops?.length ? `<div class="nk">Near destination</div><ul class="near-list">${nearList(d.destination.stops)}</ul>` : "");
+    const detail = hint + nearSections;
+    return `
+      <div class="trip noroute">
+        <div class="v">No transit route found</div>
+        ${walk ? `<div class="walkline">${walk}</div>` : ""}
+        ${grabApplies ? `<div class="grabline">Consider Grab for this journey.</div>` : ""}
+        ${detail ? `
+        <details class="disclose near-disclose">
+          <summary>${hint ? "Shuttle info &amp; nearby stops" : "Nearby stops"}</summary>
+          ${detail}
+        </details>` : ""}
+      </div>`;
+  };
 
-  // walk comparison strip (coordinate mode): always visible when present
-  if (d.walk && !d.error) {
-    const w = d.walk;
-    const strip = `<div class="walkstrip">
-      <span class="ws-label">Walking</span>
-      <span class="ws-time">${esc(w.walk_min)} min</span>
-      <span class="ws-dist">${esc(w.walk_dist_m)} m straight-line · approximate</span>
-      ${w.bus_min != null ? `<span class="ws-vs">vs bus ${esc(w.bus_min)} min door-to-door</span>` : ""}
-    </div>`;
-    rEl.innerHTML = strip + rEl.innerHTML;
-  }
+  // walk comparison strip (only meaningful alongside real options)
+  const walkStrip = (d.walk && !d.error && (d.routes?.length || d.itineraries?.length))
+    ? (() => { const w = d.walk; return `<div class="walkstrip">
+        <span class="ws-label">Walking</span>
+        <span class="ws-time">${esc(w.walk_min)} min</span>
+        <span class="ws-dist">${esc(w.walk_dist_m)} m straight-line · approximate</span>
+        ${w.bus_min != null ? `<span class="ws-vs">vs bus ${esc(w.bus_min)} min door-to-door</span>` : ""}
+      </div>`; })()
+    : "";
+
+  // manual alternative and a genuinely faster walk are real options too
+  const hasManual = Boolean(d.manual_sequence);
+  const walkWins = Boolean(d.walk?.walking_faster);
+  const hasOptions = (d.routes?.length ?? 0) + (d.itineraries?.length ?? 0) > 0
+    || hasManual || walkWins;
+  rEl.innerHTML = hasOptions
+    ? walkStrip +
+      (walkWins && !(d.routes?.length || d.itineraries?.length)
+        ? `<div class="trip noroute walkonly">
+             <div class="v">Walking is likely fastest</div>
+             <div class="walkline">About ${esc(d.walk.walk_min)} min (${esc(d.walk.walk_dist_m)} m straight-line, approximate).</div>
+           </div>`
+        : "") +
+      (d.routes || []).map(routeCard).join("") +
+      (d.itineraries || []).map(itineraryCard).join("") +
+      (d.manual_sequence ? manualCard(d.manual_sequence) : "") +
+      (hasNear ? `
+      <details class="disclose near-disclose">
+        <summary>Nearby stops</summary>
+        ${d.pickup?.stops?.length ? `<div class="nk">Near pickup</div><ul class="near-list">${nearList(d.pickup.stops)}</ul>` : ""}
+        ${d.destination?.stops?.length ? `<div class="nk">Near destination</div><ul class="near-list">${nearList(d.destination.stops)}</ul>` : ""}
+      </details>` : "")
+    : noRouteCard();
 
   rEl.querySelectorAll("[data-missed-route]").forEach((button) => {
     button.addEventListener("click", () => planJourney(button.dataset.missedRoute));
@@ -678,13 +716,7 @@ function renderPlan(d, vEl, rEl, sEl) {
     ? `${d.total_candidates} direct routes found — showing the next ${nOptions}.`
     : "";
   sEl.classList.toggle("hidden", !sEl.textContent);
-  // no candidates: never an empty result — show the reason and, when
-  // the API provides them, the nearest pickup stops as the partial option
-  if (!d.routes?.length && !d.itineraries?.length && !d.error) {
-    rEl.innerHTML =
-      (near.length ? near.join("") : "") +
-      `<div class="empty">${esc(d.reason || "No direct route found — see the nearest stops above.")}</div>`;
-  }
+
   updatePlanLayout();
 }
 

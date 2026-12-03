@@ -444,7 +444,7 @@ export async function handlePlanCoords(request, env) {
         : (noPickup
             ? "No bus stop within 1.2 km of your starting point."
             : "No bus stop within 1.2 km of your destination.")
-          + " Consider Grab for this journey.",
+          + " Consider Grab.",
       walk: walkOpt0,
       note: "Direct routes only (no transfers). Walk distances/times are straight-line approximations.",
     });
@@ -547,7 +547,7 @@ export async function handlePlanCoords(request, env) {
       // real alternative journey card exists: headline stays PT, no Grab
       recommendation = {
         verdict: "Check campus shuttle options",
-        reason: `No timed public transport found for this journey. See the "Via UM shuttle" option below — verify each leg, starting with shuttle operating status via its official link. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away).`,
+        reason: "No timed bus for this journey — the shuttle option below may work.",
         recommended_itinerary: manualSequence.label,
       };
     } else if (shuttleGuidance.length) {
@@ -555,13 +555,13 @@ export async function handlePlanCoords(request, env) {
       // reach this destination by it: keep the hint, Grab stays honest
       recommendation = {
         verdict: "Consider Grab",
-        reason: `No direct route found near your points. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away). ${shuttleGuidance[0].label} serves your start area but does not reach this destination — consider Grab.`,
+        reason: "No bus reaches this destination — consider Grab.",
         shuttle_hint: shuttleGuidance[0],
       };
     } else {
       recommendation = {
         verdict: "Consider Grab",
-        reason: `No direct route or timed public transport found for this journey. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away) — see its routes for scheduled service.`,
+        reason: "No transit route found — consider Grab.",
       };
     }
   } else if (!ranked.length && itineraries.length) {

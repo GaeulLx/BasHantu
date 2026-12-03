@@ -326,6 +326,36 @@ button:disabled { cursor: default; }
 .empty { color: var(--text-dim); font-size: .82rem; padding: 16px; text-align: center;
          background: var(--surface); border: 1px dashed var(--rule); border-radius: 12px; }
 
+/* compact no-route result card */
+.trip.noroute { padding: 16px; }
+.trip.noroute .v { font-size: 1.05rem; font-weight: 650; color: var(--text); }
+.trip.noroute .grabline { margin-top: 6px; font-size: .8rem; color: var(--text-dim); }
+.trip.noroute .walkline { margin-top: 6px; font-size: .8rem; color: var(--text); }
+.trip.noroute.walkonly .v { color: var(--accent); }
+
+/* native disclosure blocks (nearby stops, shuttle steps) */
+.disclose { margin-top: 10px; border-top: 1px solid var(--rule); }
+.disclose summary {
+  cursor: pointer; padding: 10px 2px 4px; font-size: .74rem; font-weight: 600;
+  color: var(--text-dim); list-style: none; display: flex; align-items: center; gap: 6px;
+}
+.disclose summary::-webkit-details-marker { display: none; }
+.disclose summary::before { content: "+"; font-family: var(--mono); color: var(--accent); }
+.disclose[open] summary::before { content: "−"; }
+.disclose summary:hover { color: var(--text); }
+.disclose .near-list { margin: 4px 0 10px; padding-left: 20px; font-size: .74rem;
+  color: var(--text-dim); line-height: 1.7; }
+.disclose .nk { font-size: .62rem; text-transform: uppercase; letter-spacing: .1em;
+  color: var(--text-faint); margin-top: 8px; }
+.disclose .deps { border-top: none; padding-top: 4px; }
+.disclose .manual-links { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.trip.manual .dep-arr { margin-left: 0; color: var(--text); font-size: .76rem; line-height: 1.55; }
+@media (max-width: 430px) {
+  .trip.noroute { padding: 14px; }
+  .disclose summary { padding: 12px 2px 6px; min-height: 44px; }
+  .disclose .near-list li { padding: 2px 0; }
+}
+
 /* ---------- settings ---------- */
 .settingscard { padding: 16px; font-size: .82rem; color: var(--text-dim); line-height: 1.6; }
 .settingscard p { margin: 0 0 10px; }

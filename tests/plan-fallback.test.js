@@ -107,11 +107,13 @@ test("renderer: manual card renders 'Via UM shuttle' with modes, steps, links", 
   for (const id of ["i-walk", "i-bus", "i-ghost", "i-transfer"]) {
     assert.match(html, new RegExp(`id="${id}"`), `${id} symbol present`);
   }
-  // the card is placed with real journey cards, not after footnotes:
-  // manual card renders before nearest-stops strip
+  // the card is part of the results markup, inside the options branch
   const idxManual = js.indexOf("manualCard(d.manual_sequence)");
-  const idxNear = js.indexOf("const near = [];");
-  assert.ok(idxManual > 0 && idxNear > idxManual, "manual card is part of results markup");
+  const idxOptions = js.indexOf("hasOptions");
+  assert.ok(idxManual > 0 && idxOptions > 0 && idxManual > idxOptions,
+    "manual card renders with journey options");
+  // steps are progressively disclosed behind the summary
+  assert.match(js, /details class="disclose"/);
 });
 
 test("renderer: mode icon map covers all payload modes", () => {
@@ -152,7 +154,7 @@ test("plan source: no-nearby distinguishes walking from Grab; errors never Grab"
   assert.match(early, /Consider walking/, "short trip walking preserved");
   assert.match(early, /"Consider Grab"/, "distant coords get honest Grab fallback");
   assert.match(early, /walking_note/, "walking reason reused");
-  assert.match(early, /Consider Grab for this journey\./, "Grab reason retained in distant case");
+  assert.match(early, /Consider Grab\./, "Grab reason retained in distant case");
   assert.ok(!early.includes("No bus stop nearby"), "old neutral title replaced");
   // fetch/API errors in the page never say Grab
   const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
