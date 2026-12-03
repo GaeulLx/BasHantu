@@ -428,15 +428,24 @@ export async function handlePlanCoords(request, env) {
   const destStops = await stopsNear(tlat, tlon);
 
   if (!pickupStops.length || !destStops.length) {
+    // no snap is not a verdict by itself: a short trip is still walkable,
+    // and distant points get the honest Grab fallback (no ETA/price)
+    const walkOpt0 = compareWalkOption(flat, flon, tlat, tlon, null);
+    const shortWalkable = walkOpt0.walking_faster;
+    const noPickup = !pickupStops.length;
     return Response.json({
       now_ts: nowSec,
-      pickup: { stops: pickupStops, note: pickupStops.length ? null : "No stop within 1.2 km of pickup." },
+      pickup: { stops: pickupStops, note: noPickup ? "No stop within 1.2 km of pickup." : null },
       destination: { stops: destStops, note: destStops.length ? null : "No stop within 1.2 km of destination." },
       routes: [],
-      verdict: "No bus stop nearby",
-      reason: !pickupStops.length
-        ? "No bus stop within 1.2 km of your starting point."
-        : "No bus stop within 1.2 km of your destination.",
+      verdict: shortWalkable ? "Consider walking" : "Consider Grab",
+      reason: shortWalkable
+        ? walkOpt0.walking_note
+        : (noPickup
+            ? "No bus stop within 1.2 km of your starting point."
+            : "No bus stop within 1.2 km of your destination.")
+          + " Consider Grab for this journey.",
+      walk: walkOpt0,
       note: "Direct routes only (no transfers). Walk distances/times are straight-line approximations.",
     });
   }
@@ -551,8 +560,8 @@ export async function handlePlanCoords(request, env) {
       };
     } else {
       recommendation = {
-        verdict: "No timed public transport found",
-        reason: `No direct route found near your points. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away) — see its routes, or consider Grab.`,
+        verdict: "Consider Grab",
+        reason: `No direct route or timed public transport found for this journey. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away) — see its routes for scheduled service.`,
       };
     }
   } else if (!ranked.length && itineraries.length) {

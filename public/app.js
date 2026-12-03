@@ -594,7 +594,19 @@ function renderPlan(d, vEl, rEl, sEl) {
   // No ETA by design — the shuttle leg has no published stop times.
   const MODE_ICON = { walk: "#i-walk", bus: "#i-bus", shuttle: "#i-ghost", transfer: "#i-transfer" };
   const manualCard = (ms) => {
-    const modes = (ms.modes || []).map((m) => `
+    // compatibility with the currently deployed payload, which has no
+    // structured .modes — derive them from the known UM/Mid Valley steps
+    let modes = ms.modes;
+    if (!modes || !modes.length) {
+      const text = (ms.steps || []).join(" ").toLowerCase();
+      modes = [];
+      if (/shuttle/.test(text)) modes.push({ mode: "shuttle", label: "UM campus shuttle" });
+      if (/walk/.test(text)) modes.push({ mode: "walk", label: "Walk" });
+      if (/\bt789\b/.test(text)) modes.push({ mode: "bus", label: "Bus T789" });
+      if (/change|transfer/.test(text)) modes.push({ mode: "transfer", label: "Transfer" });
+      if (/\bt788\b/.test(text)) modes.push({ mode: "bus", label: "Bus T788" });
+    }
+    modes = modes.map((m) => `
       <span class="mode-chip">
         <svg class="icon" aria-hidden="true"><use href="${MODE_ICON[m.mode] ?? "#i-bus"}"/></svg>
         <span>${esc(m.label)}</span>
@@ -609,7 +621,7 @@ function renderPlan(d, vEl, rEl, sEl) {
           <div><span class="route-chip sm">${esc(ms.label)}</span>
                <span class="rname">${esc(ms.summary ?? "")}</span></div>
         </div>
-        <div class="mode-row">${modes}</div>
+        <div class="mode-row">${modes || ""}</div>
         <div class="deps">${steps}</div>
         <div class="manual-actions">
           <a class="ghostb sm manual-check" href="${esc((ms.links || [])[0]?.url ?? "#")}" rel="noopener">

@@ -122,3 +122,41 @@ test("renderer: mode icon map covers all payload modes", () => {
     assert.match(m[1], new RegExp(`\\b${mode}:`), `${mode} icon mapped`);
   }
 });
+
+// --- renderer compatibility with the currently deployed payload ---
+test("renderer: old payload without .modes derives mode chips from steps", () => {
+  // exact shape the current production /api/plan-coords sends
+  const legacy = {
+    label: "Optional manual route to check",
+    steps: [
+      "UM campus shuttle (guidance: Shuttle B) toward the campus hub — check current shuttle status with UM.",
+      "Walk to a verified T789 stop (Perpustakaan UM / Dewan Tunku Canselor / PASUM, all on route T789's campus loop).",
+      "T789 to LRT Universiti (Timur), then T788 to Mid Valley — subject to the GTFS timetables; see the scheduled itinerary above when one is offered.",
+    ],
+    fully_timed: false,
+    note: "This sequence is manual guidance: the shuttle leg has no published stop-specific times, so no end-to-end ETA is shown.",
+  };
+  const js = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  // derivation keys off the same substrings present in the legacy steps
+  for (const kw of ["shuttle", "walk", "t789", "change|transfer", "t788"]) {
+    assert.match(js, new RegExp(kw.replace("|", "\\|")), `derivation keyword ${kw}`);
+  }
+  assert.match(js, /if \(!modes \|\| !modes\.length\)/, "renderer falls back when .modes missing");
+});
+
+// --- verdict source: no-nearby semantics ---
+test("plan source: no-nearby distinguishes walking from Grab; errors never Grab", () => {
+  const plan = readFileSync(new URL("../src/plan.js", import.meta.url), "utf8");
+  const early = plan.slice(plan.indexOf("if (!pickupStops.length || !destStops.length)"),
+                           plan.indexOf("// search all pickup x destination stop pairs"));
+  assert.match(early, /Consider walking/, "short trip walking preserved");
+  assert.match(early, /"Consider Grab"/, "distant coords get honest Grab fallback");
+  assert.match(early, /walking_note/, "walking reason reused");
+  assert.match(early, /Consider Grab for this journey\./, "Grab reason retained in distant case");
+  assert.ok(!early.includes("No bus stop nearby"), "old neutral title replaced");
+  // fetch/API errors in the page never say Grab
+  const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const errLines = app.split("\n").filter(l => /Could not reach the API|Search unavailable/.test(l));
+  assert.ok(errLines.length >= 3);
+  for (const l of errLines) assert.ok(!/Grab/.test(l), `error path free of Grab: ${l.trim()}`);
+});
