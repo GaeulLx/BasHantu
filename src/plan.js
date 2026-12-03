@@ -1,8 +1,15 @@
-// Search the nearest stops for direct buses using the D1 timetable and
-// recorder. Coordinate plans can also suggest verified rail connections.
+// Bas Hantu — network journey planner (direct routes only).
+//
+// Given origin and destination stop ids, find every route serving both,
+// in the right direction, and list its next departures with live
+// ghost-watch status. No transfers: we only have bus feeds, so
+// multi-leg routing would be fiction. All data from D1.
+//
+// Coordinate mode (/api/plan-coords): any lat/lon snaps to nearby
+// stops (400 m, then 800 m, then 1.2 km rings) and the search runs
+// across the 5 nearest pickup and destination stops.
 
 import { snapToStops, nearestStops, walkSec, compareWalkOption } from "./nearby.js";
-import { railConnectionsFor } from "./rail-connections.js";
 
 const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
 const WEEKDAY_FULL = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -377,14 +384,10 @@ export async function handleNearbyStops(request, env) {
  */
 export async function handlePlanCoords(request, env) {
   const url = new URL(request.url);
-  const coordinate = (name) => {
-    const value = url.searchParams.get(name);
-    return value?.trim() ? Number(value) : NaN;
-  };
-  const flat = coordinate("flat");
-  const flon = coordinate("flon");
-  const tlat = coordinate("tlat");
-  const tlon = coordinate("tlon");
+  const flat = Number(url.searchParams.get("flat"));
+  const flon = Number(url.searchParams.get("flon"));
+  const tlat = Number(url.searchParams.get("tlat"));
+  const tlon = Number(url.searchParams.get("tlon"));
   const deadlineStr = url.searchParams.get("deadline");
   for (const [v, name] of [[flat, "flat"], [flon, "flon"], [tlat, "tlat"], [tlon, "tlon"]]) {
     if (!Number.isFinite(v) || Math.abs(v) > (name.endsWith("lat") ? 90 : 180)) {
@@ -405,11 +408,25 @@ export async function handlePlanCoords(request, env) {
       `SELECT stop_id, name, lat, lon FROM stops_static
        WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?`
     ).bind(lat - dLat, lat + dLat, lon - dLon, lon + dLon).all();
-    return nearestStops(lat, lon, rows.results ?? [], 5).filter((stop) => stop.dist_m <= 1200);
+    return nearestStops(lat, lon, rows.results ?? [], 5);
   }
 
   const pickupStops = await stopsNear(flat, flon);
   const destStops = await stopsNear(tlat, tlon);
+
+  if (!pickupStops.length || !destStops.length) {
+    return Response.json({
+      now_ts: nowSec,
+      pickup: { stops: pickupStops, note: pickupStops.length ? null : "No stop within 1.2 km of pickup." },
+      destination: { stops: destStops, note: destStops.length ? null : "No stop within 1.2 km of destination." },
+      routes: [],
+      verdict: "No bus stop nearby",
+      reason: !pickupStops.length
+        ? "No bus stop within 1.2 km of your starting point."
+        : "No bus stop within 1.2 km of your destination.",
+      note: "Direct routes only (no transfers). Walk distances/times are straight-line approximations.",
+    });
+  }
 
   // search all pickup x destination stop pairs (5x5 = 25 max).
   // Each pickup stop is reachable at now + its access walk, so the
@@ -455,56 +472,22 @@ export async function handlePlanCoords(request, env) {
     });
   }
   ranked.sort((a, b) => a.arrival_sec - b.arrival_sec);
-  const connections = [];
-  for (const rail of railConnectionsFor(tlat, tlon)) {
-    const buses = [];
-    for (const pickup of pickupStops) {
-      if (pickup.stop_id === rail.bus_stop_id) continue;
-      const candidates = await searchDirectRoutes(
-        env, pickup.stop_id, rail.bus_stop_id, cals, liveCats, nowSec, date, weekday,
-        nowSecOfDay, nowSecOfDay + pickup.walk_sec,
-      );
-      for (const bus of candidates) {
-        buses.push({ ...bus, walk_to_min: pickup.walk_min });
-      }
-    }
-    buses.sort((a, b) => a.departures[0].alight_at - b.departures[0].alight_at);
-    if (buses.length) connections.push({ bus: buses[0], rail });
-  }
-
   const walkOpt = compareWalkOption(flat, flon, tlat, tlon, ranked[0]?.total_min ?? null);
   const deadlineSec = parseDeadline(deadlineStr, nowSecOfDay);
   const walkOnTime = deadlineSec == null || nowSecOfDay + walkOpt.walk_min * 60 <= deadlineSec;
   let recommendation;
   if (walkOpt.walking_faster && walkOnTime) {
     recommendation = { verdict: "Consider walking", reason: walkOpt.walking_note };
-  } else if (ranked.length) {
+  } else if (!ranked.length) {
+    const nearest = pickupStops[0];
+    recommendation = {
+      verdict: "Consider Grab",
+      reason: `No direct route found near your points. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away).`,
+    };
+  } else {
     recommendation = recommendBus(ranked, deadlineSec, nowSecOfDay, url.searchParams.get("preferred_route"));
-  } else if (!connections.length) {
-    recommendation = {
-      verdict: "No upcoming bus route found",
-      reason: pickupStops.length
-        ? "Try a nearby stop or a different departure time."
-        : "Choose a pickup point within walking distance of a bus stop.",
-    };
-  }
-  if (connections.length && (!recommendation || recommendation.verdict === "Consider Grab")) {
-    recommendation = {
-      verdict: "Bus + rail connections",
-      reason: "Choose a bus connection below. Check rail service separately before travelling.",
-    };
   }
 
-  const bestByRoute = new Map();
-  for (const route of ranked) {
-    const current = bestByRoute.get(route.route_id);
-    if (!current || (route.route_key === recommendation.recommended_route_key &&
-        route.departures.some(({ status }) => status === "Detected" || status === "Delayed") &&
-        !current.departures.some(({ status }) => status === "Detected" || status === "Delayed"))) {
-      bestByRoute.set(route.route_id, route);
-    }
-  }
-  const uniqueRoutes = [...bestByRoute.values()];
   return Response.json({
     now_ts: nowSec,
     pickup: { stops: pickupStops },
@@ -512,9 +495,8 @@ export async function handlePlanCoords(request, env) {
     deadline: deadlineStr ?? null,
     ...recommendation,
     walk: walkOpt,
-    routes: showRecommended(uniqueRoutes, recommendation.recommended_route_key),
-    connections,
-    total_candidates: uniqueRoutes.length,
-    note: "Bus times and walking distances are estimates. Rail steps are route guidance only.",
+    routes: showRecommended(ranked, recommendation.recommended_route_key),
+    total_candidates: ranked.length,
+    note: "Direct routes only (no transfers), searched across the 5 nearest pickup and destination stops. Walk distances/times are straight-line approximations (4.5 km/h). Times are estimates.",
   });
 }
