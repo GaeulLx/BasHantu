@@ -25,16 +25,20 @@
 
     <h2>Plan a journey</h2>
     <div class="card planbox">
-      <label for="from-input">From</label>
+      <div class="row endpoints">
+        <label for="from-input">Where from?</label>
+        <button class="ghostb sm swap-btn" id="swap-btn" onclick="swapEndpoints()" aria-label="Swap from and to">⇅</button>
+      </div>
       <div class="stopfield">
-        <input id="from-input" type="text" placeholder="Stop name or lat, lon…" autocomplete="off">
+        <input id="from-input" type="text" placeholder="Search a place or stop…" autocomplete="off">
         <div class="ac hidden" id="from-ac"></div>
       </div>
-      <label for="to-input">To</label>
+      <label for="to-input">Where to?</label>
       <div class="stopfield">
-        <input id="to-input" type="text" placeholder="Stop name or lat, lon…" autocomplete="off">
+        <input id="to-input" type="text" placeholder="Search a place or stop…" autocomplete="off">
         <div class="ac hidden" id="to-ac"></div>
       </div>
+      <div class="chips" id="chips"></div>
       <label for="plan-deadline">Need to arrive by <span class="opt">(optional)</span></label>
       <div class="row">
         <input type="time" id="plan-deadline" autocomplete="off">
@@ -47,7 +51,7 @@
           <button class="ghostb sm" onclick="useMyLocation()">📍 Use my location</button>
         </div>
         <div id="map"></div>
-        <div class="mapnote">Tap the map to drop the selected pin. Map tiles © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors. Coordinates stay in your browser.</div>
+        <div class="mapnote">Tap the map to drop the selected pin. Map tiles © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors. Place data © OpenStreetMap contributors (ODbL). Coordinates stay in your browser.</div>
       </div>
     </div>
 
@@ -132,8 +136,10 @@
       <ul class="plainlist">
         <li>Fare profile selection — this device</li>
         <li>Expense records — this device, per browser</li>
+        <li>Recent places — this device</li>
       </ul>
       <button class="danger" onclick="resetAll()">Reset all local data</button>
+      <button class="ghostb" style="margin-top:8px; width:100%" onclick="confirmDialog('Clear your recent places list only?', (ok) => { if (ok) { clearRecentPlaces(); } })">Clear recent places</button>
     </div>
     <h2>About</h2>
     <div class="settingscard">

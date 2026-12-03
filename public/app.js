@@ -27,9 +27,10 @@ function showTab(tab) {
 }
 
 /* ---------- journey planner ---------- */
-let planFrom = null; // {stop_id, name, lat, lon}
-let planTo = null;   // {stop_id, name, lat, lon} or {name, lat, lon}
+let planFrom = null; // {name, lat, lon} — place, stop, or pin
+let planTo = null;
 let acTimer = null;
+const LS_RECENT = "bashantu_recent_places";
 
 function goPlan(fromId, toId) {
   // quick trip: resolve both stops to coordinates and run the
@@ -39,14 +40,13 @@ function goPlan(fromId, toId) {
   planJourney();
 }
 
-// A destination may be a stop (has lat/lon from search) or a typed
-// coordinate. Stops resolve to their coordinates; the planner always
-// uses the coordinate path so non-stop destinations work.
+// Resolve a selection or (developer-only) typed lat,lon to a point.
+// The visible UI only offers places/stops/pins; the lat,lon parser is
+// kept for tests and power users.
 function resolvePoint(sel, typedText) {
   if (sel && sel.lat != null && sel.lon != null) {
     return { lat: sel.lat, lon: sel.lon, label: sel.name };
   }
-  // typed "3.1298, 101.6505" style input
   const m = (typedText || "").match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
   if (m) {
     const lat = +m[1], lon = +m[2];
@@ -57,6 +57,13 @@ function resolvePoint(sel, typedText) {
   return null;
 }
 
+const KIND_LABEL = {
+  mall: "Mall", station: "Station", university: "University",
+  hospital: "Hospital", attraction: "Attraction", landmark: "Landmark",
+};
+
+// Combined autocomplete: Places (from the bundled OSM dataset) first,
+// then Bus stops. Never an empty list without explanation.
 function attachAutocomplete(inputId, acId, setter) {
   const input = document.getElementById(inputId);
   const ac = document.getElementById(acId);
@@ -67,23 +74,48 @@ function attachAutocomplete(inputId, acId, setter) {
     if (q.length < 2) { ac.classList.add("hidden"); return; }
     acTimer = setTimeout(async () => {
       try {
-        const r = await fetch("/api/stops?q=" + encodeURIComponent(q));
-        const d = await r.json();
-        ac.innerHTML = (d.stops || []).map(s =>
-          `<div class="ac-item" data-id="${esc(s.stop_id)}" data-lat="${esc(s.lat)}" data-lon="${esc(s.lon)}">${esc(s.name)}</div>`
-        ).join("");
-        ac.classList.toggle("hidden", !d.stops?.length);
+        const [placesR, stopsR] = await Promise.all([
+          fetch("/api/places?q=" + encodeURIComponent(q)),
+          fetch("/api/stops?q=" + encodeURIComponent(q)),
+        ]);
+        const places = (await placesR.json()).results || [];
+        const stops = (await stopsR.json()).stops || [];
+        let html = "";
+        if (places.length) {
+          html += `<div class="ac-group">Places</div>` + places.map(s =>
+            `<div class="ac-item place" data-lat="${esc(s.lat)}" data-lon="${esc(s.lon)}" data-name="${esc(s.name)}">
+               <span class="aci-name">${esc(s.name)}</span>
+               <span class="aci-kind">${esc(KIND_LABEL[s.kind] ?? "Place")}</span>
+             </div>`).join("");
+        }
+        if (stops.length) {
+          html += `<div class="ac-group">Bus stops</div>` + stops.slice(0, 8 - places.length).map(s =>
+            `<div class="ac-item" data-lat="${esc(s.lat)}" data-lon="${esc(s.lon)}" data-name="${esc(s.name)}">
+               <span class="aci-name">${esc(s.name)}</span>
+               <span class="aci-kind">Stop</span>
+             </div>`).join("");
+        }
+        if (!html) {
+          html = `<div class="ac-empty">No match. Try a place name (e.g. Pavilion), a stop, or tap the map.</div>`;
+        }
+        ac.innerHTML = html;
+        ac.classList.remove("hidden");
         for (const el of ac.querySelectorAll(".ac-item")) {
           el.onclick = () => {
-            setter({
-              stop_id: el.dataset.id, name: el.textContent,
+            const sel = {
+              name: el.dataset.name,
               lat: +el.dataset.lat, lon: +el.dataset.lon,
-            });
-            input.value = el.textContent;
+            };
+            setter(sel);
+            input.value = el.dataset.name;
             ac.classList.add("hidden");
+            rememberRecent(sel);
           };
         }
-      } catch { ac.classList.add("hidden"); }
+      } catch {
+        ac.innerHTML = `<div class="ac-empty">Search unavailable. Try again, or tap the map.</div>`;
+        ac.classList.remove("hidden");
+      }
     }, 250);
   });
   input.addEventListener("blur", () => setTimeout(() => ac.classList.add("hidden"), 200));
@@ -94,6 +126,61 @@ function attachAutocomplete(inputId, acId, setter) {
 
 attachAutocomplete("from-input", "from-ac", (v) => { planFrom = v; });
 attachAutocomplete("to-input", "to-ac", (v) => { planTo = v; });
+
+/* ---------- recent places (localStorage only) ---------- */
+function recentPlaces() { return ls(LS_RECENT, []); }
+function rememberRecent(sel) {
+  if (!sel || !sel.name) return;
+  const list = recentPlaces().filter((r) => r.name !== sel.name);
+  list.unshift({ name: sel.name, lat: sel.lat, lon: sel.lon });
+  lsSet(LS_RECENT, list.slice(0, 6));
+  renderChips();
+}
+function clearRecentPlaces() {
+  localStorage.removeItem(LS_RECENT);
+  renderChips();
+}
+
+// common-place chips: recents first, then a couple of defaults
+function renderChips() {
+  const el = document.getElementById("chips");
+  if (!el) return;
+  const recents = recentPlaces();
+  const defaults = [
+    { name: "KK10", lat: 3.129867, lon: 101.650516 },
+    { name: "MRT Phileo Damansara", lat: 3.128419, lon: 101.642747 },
+    { name: "KL Sentral", lat: 3.134111, lon: 101.686515 },
+  ].filter((d) => !recents.some((r) => r.name === d.name));
+  const chips = [...recents.slice(0, 3), ...defaults].slice(0, 5);
+  el.innerHTML = chips.map((c, i) =>
+    `<button class="chip${i < recents.slice(0, 3).length ? " recent" : ""}"
+      onclick="useChip('${esc(c.name).replace(/'/g, "\\'")}', ${c.lat}, ${c.lon})">${esc(c.name)}</button>`
+  ).join("");
+}
+function useChip(name, lat, lon) {
+  // chips fill the EMPTY field (TO first if both empty, else FROM)
+  const toEl = document.getElementById("to-input");
+  const fromEl = document.getElementById("from-input");
+  if (!toEl.value) {
+    planTo = { name, lat, lon };
+    toEl.value = name;
+  } else if (!fromEl.value) {
+    planFrom = { name, lat, lon };
+    fromEl.value = name;
+  } else {
+    planTo = { name, lat, lon };
+    toEl.value = name;
+  }
+}
+renderChips();
+
+/* ---------- swap endpoints ---------- */
+function swapEndpoints() {
+  const fromEl = document.getElementById("from-input");
+  const toEl = document.getElementById("to-input");
+  const tmpVal = fromEl.value; fromEl.value = toEl.value; toEl.value = tmpVal;
+  const tmp = planFrom; planFrom = planTo; planTo = tmp;
+}
 
 /* ---------- map pin (Leaflet, bundled; tiles optional) ---------- */
 let map = null;
@@ -127,6 +214,23 @@ function setPointFromMap(lat, lon, which) {
     if (destMarker) map.removeLayer(destMarker);
     destMarker = L.marker([lat, lon], { title: "Destination" }).addTo(map);
   }
+  // reverse label: "Near <nearest stop name>, X m from the nearest stop"
+  fetch(`/api/nearby-stops?lat=${lat}&lon=${lon}`)
+    .then((r) => r.json())
+    .then((d) => {
+      const near = d.stops && d.stops[0];
+      if (near) {
+        const friendly = `Near ${near.name} (${near.dist_m} m)`;
+        if (which === "pickup") {
+          planFrom = { lat, lon, name: friendly };
+          document.getElementById("from-input").value = friendly;
+        } else {
+          planTo = { lat, lon, name: friendly };
+          document.getElementById("to-input").value = friendly;
+        }
+      }
+    })
+    .catch(() => {});
 }
 
 function useMyLocation() {
@@ -172,9 +276,9 @@ async function planJourney() {
   if (!from || !to) {
     vEl.classList.remove("hidden");
     vEl.className = "verdict info";
-    vEl.querySelector(".v").textContent = "Pick both stops";
+    vEl.querySelector(".v").textContent = "Pick where you're going";
     vEl.querySelector(".r").textContent =
-      "Search and select a stop, or type coordinates like 3.1298, 101.6505.";
+      "Search a place or stop, tap a chip, or tap the map to pin it.";
     rEl.innerHTML = "";
     sEl.classList.add("hidden");
     return;

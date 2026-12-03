@@ -171,7 +171,31 @@ button.danger-outline { background: transparent; color: var(--red); border: 1px 
 /* stale / no-fare states */
 .verdict.stale { border-color: var(--amber); }
 .farecard.nofare .price { color: var(--text-dim); }
-.ac-item { min-height: 44px; display: flex; align-items: center; }
+.ac-item { min-height: 44px; display: flex; align-items: center; gap: 8px;
+           padding: 10px 14px; font-size: .82rem; cursor: pointer;
+           border-bottom: 1px solid rgba(35, 50, 82, .5); }
+.ac-item:last-child { border-bottom: none; }
+.ac-item:active, .ac-item:hover { background: var(--navy-700); }
+.ac-group {
+  font-size: .62rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--green); padding: 8px 14px 4px;
+  background: rgba(19, 26, 43, .5); border-bottom: 1px solid var(--line);
+}
+.aci-name { flex: 1; }
+.aci-kind { font-size: .62rem; color: var(--text-faint); }
+.ac-empty { padding: 14px; font-size: .78rem; color: var(--text-dim); text-align: center; }
+
+/* chips + swap */
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 2px; }
+.chip {
+  background: var(--navy-700); color: var(--text-dim); border: 1px solid var(--line);
+  border-radius: 999px; padding: 8px 14px; font-size: .74rem; font-weight: 600;
+  min-height: 36px; font-family: inherit; cursor: pointer;
+}
+.chip.recent { border-color: var(--green-dim); color: var(--green); }
+.endpoints { align-items: center; justify-content: space-between; }
+.endpoints label { margin: 0; }
+.swap-btn { min-height: 44px; min-width: 44px; font-size: 1.1rem; padding: 8px; }
 
 /* settings */
 .settingscard { padding: 16px; font-size: .82rem; color: var(--text-dim); line-height: 1.55; }

@@ -13,6 +13,7 @@ const { FeedMessage } = bindings.transit_realtime;
 import { handleT815 } from "./api.js";
 import { handleFares } from "./fares.js";
 import { handlePlan, handleStops, handleNearbyStops, handlePlanCoords } from "./plan.js";
+import { handlePlaces } from "./places.js";
 
 
 const CATEGORIES = ["rapid-bus-kl", "rapid-bus-mrtfeeder"];
@@ -303,6 +304,9 @@ export default {
     }
     if (url.pathname === "/api/plan-coords") {
       return handlePlanCoords(request, env);
+    }
+    if (url.pathname === "/api/places") {
+      return handlePlaces(request);
     }
     // Everything else (/, /index.html, css, js) is served by the
     // [assets] config from public/; unknown API paths fall through here.
