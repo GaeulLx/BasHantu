@@ -9,7 +9,8 @@
 // stops (400 m, then 800 m, then 1.2 km rings) and the search runs
 // across the 5 nearest pickup and destination stops.
 
-import { snapToStops, nearestStops, walkSec, compareWalkOption } from "./nearby.js";
+import { snapToStops, nearestStops, walkSec, compareWalkOption, haversineM } from "./nearby.js";
+import { buildMidvalleyTransfer, shuttleGuidanceForOrigin, manualMidvalleySequence } from "./itinerary.js";
 
 const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
 const WEEKDAY_FULL = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -130,7 +131,10 @@ async function findLiveTrips(db, category, tripIds, nowSec) {
  * Returns candidate route objects (unranked) or [] if none.
  * Shared by /api/plan and the coordinate-mode pair search.
  */
-async function searchDirectRoutes(env, from, to, cals, liveCats, nowSec, date, weekday, nowSecOfDay, minBoardAt) {
+// exported for src/itinerary.js: the transfer builder reuses the exact
+// same D1 search (one engine, no duplicate timetable math). ESM
+// resolves the plan.js <-> itinerary.js cycle at runtime call time.
+export async function searchDirectRoutes(env, from, to, cals, liveCats, nowSec, date, weekday, nowSecOfDay, minBoardAt) {
   const sRows = await env.DB.prepare(
     "SELECT stop_id, name, lat, lon, route_keys FROM stops_static WHERE stop_id IN (?, ?)"
   ).bind(from, to).all();
@@ -472,20 +476,95 @@ export async function handlePlanCoords(request, env) {
     });
   }
   ranked.sort((a, b) => a.arrival_sec - b.arrival_sec);
+
+  // bounded one-transfer itinerary (verified corridor only, see
+  // itinerary.js): reuses the same D1 searchDirectRoutes for both
+  // legs and runs alongside the direct-route search — a direct option
+  // and the transfer alternative can both be shown.
+  let itineraries = [];
+  try {
+    itineraries = await buildMidvalleyTransfer(env, {
+      flat, flon, tlat, tlon, pickupStops, destStops, cals, liveCats,
+      nowSec, date, weekday, nowSecOfDay,
+    });
+  } catch {
+    // itinerary must never break the direct-route answer
+    itineraries = [];
+  }
+  // manual shuttle guidance from ORIGIN proximity (KK5/KK8/KK10 area)
+  // — independent of whether a timed itinerary exists
+  let shuttleGuidance = [];
+  let manualSequence = null;
+  try {
+    const g = shuttleGuidanceForOrigin(flat, flon);
+    if (g) {
+      shuttleGuidance = [g];
+      // Mid Valley destination + campus manual option: an optional
+      // untimed check-sequence (shuttle → T789 stop → T788)
+      const nearMidValley = haversineM(tlat, tlon, 3.119758, 101.677393) <= 1500;
+      if (nearMidValley) manualSequence = manualMidvalleySequence(g);
+    }
+  } catch {
+    shuttleGuidance = [];
+  }
+
   const walkOpt = compareWalkOption(flat, flon, tlat, tlon, ranked[0]?.total_min ?? null);
   const deadlineSec = parseDeadline(deadlineStr, nowSecOfDay);
   const walkOnTime = deadlineSec == null || nowSecOfDay + walkOpt.walk_min * 60 <= deadlineSec;
+  // any timetable-backed transit option (direct or transfer) suppresses
+  // a Grab headline: Grab is the fallback only when nothing timed exists
+  const hasTimedTransit = ranked.some((r) =>
+    r.departures.some((d) =>
+      d.status !== "Insufficient data" && d.alight_at != null)) ||
+    itineraries.length > 0;
   let recommendation;
   if (walkOpt.walking_faster && walkOnTime) {
     recommendation = { verdict: "Consider walking", reason: walkOpt.walking_note };
-  } else if (!ranked.length) {
+  } else if (!ranked.length && !itineraries.length) {
     const nearest = pickupStops[0];
+    if (shuttleGuidance.length) {
+      // manual campus shuttle option exists: keep the headline public-
+      // transport oriented, Grab stays as a trailing fallback
+      recommendation = {
+        verdict: "Check campus shuttle options",
+        reason: `No timed public transport found for this journey. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away). ${shuttleGuidance[0].label} is listed for your start area — see the manual option below and check operating status with UM.`,
+      };
+    } else {
+      recommendation = {
+        verdict: "No timed public transport found",
+        reason: `No direct route found near your points. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away) — see its routes, or consider Grab.`,
+      };
+    }
+  } else if (!ranked.length && itineraries.length) {
+    // no direct bus, but a verified transfer itinerary exists: lead
+    // with public transport, not Grab
+    const it = itineraries[0];
     recommendation = {
-      verdict: "Consider Grab",
-      reason: `No direct route found near your points. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away).`,
+      verdict: "Guidance",
+      reason: `No direct bus found, but a scheduled 2-bus option exists: ${it.summary} — board ${fmtHM(it.legs[0].board_at)}, arrive ~${it.arrive_at_hm}.`,
+      recommended_itinerary: it.label,
     };
   } else {
     recommendation = recommendBus(ranked, deadlineSec, nowSecOfDay, url.searchParams.get("preferred_route"));
+    // Grab headline suppressed whenever a timed transit alternative
+    // exists; missed-deadline and no-GPS cases get their own clear
+    // messaging (recommendBus already distinguishes them — keep its
+    // verdict unless it leads with Grab while options are timed)
+    if (recommendation.verdict === "Consider Grab" && hasTimedTransit) {
+      if (recommendation.reason.includes("scheduled to arrive by") ||
+          recommendation.reason.includes("No boardable")) {
+        recommendation = {
+          verdict: "Missed deadline",
+          reason: recommendation.reason.replace(
+            "No boardable direct bus is scheduled",
+            "No direct bus is scheduled") +
+            " The options below are scheduled times — check live badges, or take Grab if they don't work.",
+        };
+      } else if (recommendation.reason.includes("Live GPS does not confirm")) {
+        recommendation.verdict = "Live data unavailable — timetable only";
+      }
+      // otherwise keep the distinct messaging recommendBus produced
+    }
   }
 
   return Response.json({
@@ -496,7 +575,10 @@ export async function handlePlanCoords(request, env) {
     ...recommendation,
     walk: walkOpt,
     routes: showRecommended(ranked, recommendation.recommended_route_key),
+    itineraries,
+    shuttle_guidance: shuttleGuidance,
+    manual_sequence: manualSequence,
     total_candidates: ranked.length,
-    note: "Direct routes only (no transfers), searched across the 5 nearest pickup and destination stops. Walk distances/times are straight-line approximations (4.5 km/h). Times are estimates.",
+    note: "Direct routes and one verified transfer itinerary. Walk distances/times are straight-line approximations (4.5 km/h). Times are estimates; GPS badges are live, everything else is scheduled.",
   });
 }

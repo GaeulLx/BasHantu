@@ -232,6 +232,16 @@ button.danger-outline { background: transparent; color: var(--red); border: 1px 
 .qt-arrow { color: var(--green); font-size: 1.1rem; }
 .route-chip.sm { font-size: .7rem; padding: 3px 8px; margin: 0; }
 
+/* favorite start card */
+.favcard { display: block; cursor: default; }
+.fav-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.fav-label { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint); }
+.fav-main { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.fav-main:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
+.fav-editor { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.fav-editor label { font-size: .72rem; color: var(--text-faint); display: block; margin-bottom: 6px; }
+.fav-notset .qt-arrow { color: var(--text-faint); }
+
 /* planner */
 .planbox { padding: 16px; }
 .stopfield { position: relative; }
