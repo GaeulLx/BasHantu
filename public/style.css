@@ -245,6 +245,24 @@ button:disabled { cursor: default; }
 .dep-seen { color: var(--text-faint); font-size: .64rem; font-family: var(--mono); }
 .trip.manual .dep-t { width: auto; font-family: var(--mono); color: var(--accent); }
 
+/* compact transit sequence (walk min → bus code → → → transfer) */
+.seq-line {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+  margin-top: 9px; font-size: .76rem;
+}
+.seq-item {
+  display: inline-flex; align-items: center; gap: 4px;
+  border: 1px solid var(--rule); border-radius: 999px;
+  padding: 2px 9px; color: var(--text-dim); white-space: nowrap;
+}
+.seq-item .icon { width: 13px; height: 13px; color: var(--accent); }
+.seq-item .mono { font-size: .72rem; }
+.seq-arrow { width: 12px; height: 12px; color: var(--text-faint); flex: none; }
+@media (max-width: 340px) {
+  .seq-line { gap: 3px 3px; }
+  .seq-item { padding: 2px 6px; font-size: .7rem; }
+}
+
 /* manual alternative journey card: mode chips + visible actions */
 .mode-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .mode-chip {

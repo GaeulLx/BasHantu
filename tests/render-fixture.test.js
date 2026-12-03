@@ -125,6 +125,25 @@ for (const [name, d] of Object.entries(scenarios)) {
   }
   // layout: narrow mobile is pure CSS, but check the classes exist
   if (!d.error) has(/disclose near-disclose|trip planroute|noroute/);
+  // compact sequence line: walk minutes only when data-backed, bus codes
+  // real, arrows between items, no invented rail/minutes/fares
+  if (d.routes?.length) {
+    has(/seq-line/); has(/i-walk/); has(/i-bus/); has(/seq-arrow/);
+    has(/aria-label="Journey sequence"/);
+    has(/i-ghost/, false, "no rail/shuttle icon on plain bus route");
+  }
+  if (d.itineraries?.length) {
+    has(/seq-line/); has(/T7890/); has(/T7880/);
+    // verified corridor transfer is same-stop (0 min) — no walk chip there
+    const seqSeg = html.slice(html.indexOf("seq-line"), html.indexOf("deps"));
+    has(/i-walk/.test(seqSeg) && /T7880/.test(seqSeg), true, "walk + both bus codes in sequence");
+  }
+  if (d.manual_sequence) {
+    has(/seq-line/); has(/T789/); has(/T788/); has(/i-transfer/);
+    has(/\d+\s*min<\/span><\/span>.*i-shuttle|shuttle.*\d+\s*min/i, false,
+      "no invented shuttle minutes");
+  }
+  if (d.error) has(/seq-line/, false, "error renders no sequence");
   // no-route card replaces the verdict block: hidden when no-route card
   // renders, visible alongside options
   if (/Grab/.test(d.verdict ?? "")) {

@@ -542,15 +542,41 @@ function renderPlan(d, vEl, rEl, sEl) {
 
   // simplified result cards: clear board → alight, next departure,
   // arrival estimate; itineraries (multi-leg) rendered separately
-  const routeCard = (c) => `
+  // shared compact transit sequence: [walk icon + real minutes] →
+  // [bus icon + route code] → arrows → subsequent legs. Rendered only
+  // from data-backed fields; nothing invented (no fares, no rail).
+  // One place serves direct, multi-leg and shuttle summaries.
+  const seqArrow = `<svg class="icon seq-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>`;
+  const seqItem = (icon, label, title) => `
+    <span class="seq-item" ${title ? `title="${esc(title)}"` : ""} aria-label="${esc(label)}">
+      <svg class="icon" aria-hidden="true"><use href="${icon}"/></svg>
+      <span class="mono">${esc(label)}</span>
+    </span>`;
+  const sequenceLine = (parts) => {
+    const shown = parts.filter(Boolean);
+    if (!shown.length) return "";
+    return `<div class="seq-line" role="list" aria-label="Journey sequence">
+      ${shown.map((p) => seqItem(p.icon, p.label, p.title)).join(seqArrow)}
+    </div>`;
+  };
+
+  const routeCard = (c) => {
+    const dep = c.departures[0];
+    // sequence: access walk (only when the snap provided minutes) → bus
+    const seq = sequenceLine([
+      c.walk_to_min ? { icon: "#i-walk", label: `${c.walk_to_min} min`, title: `Walk ${c.walk_to_min} min to ${c.board_stop?.name ?? "stop"}` } : null,
+      { icon: "#i-bus", label: c.route_id, title: `Bus ${c.route_id}` },
+    ]);
+    return `
     <div class="trip planroute">
       <div class="t-top">
         <div><span class="route-chip sm">${esc(c.route_id)}</span>
              <span class="rname">${esc(c.board_stop?.name ?? "")} → ${esc(c.alight_stop?.name ?? "")}</span></div>
-        ${c.departures[0] ? `<div class="t-time">${esc(c.departures[0].board_at_hm)}</div>` : ""}
+        ${dep ? `<div class="t-time">${esc(dep.board_at_hm)}</div>` : ""}
       </div>
+      ${seq}
       <div class="t-detail">
-        ${c.walk_to_min ? `Walk ${esc(c.walk_to_min)} min to board · ` : ""}${c.departures[0] ? `arr ~${esc(c.departures[0].alight_at_hm)}` : "no departure shown"}
+        ${dep ? `arr ~${esc(dep.alight_at_hm)}` : "no departure shown"}
         ${c.total_min != null ? ` · door-to-door ~${esc(c.total_min)} min` : ""}
       </div>
       <div class="deps">${c.departures.map(dep => `
@@ -563,10 +589,22 @@ function renderPlan(d, vEl, rEl, sEl) {
       </div>
       <button type="button" class="chip" data-missed-route="${esc(c.route_id)}">Missed this bus</button>
     </div>`;
+  };
 
   // multi-leg itinerary card: legs board→alight with transfer walks;
   // end-to-end estimate only when every leg is timetable-backed
   const itineraryCard = (it) => {
+    // sequence: access walk → each bus leg → same-stop transfer between
+    const seqParts = [
+      it.access_walk_min ? { icon: "#i-walk", label: `${it.access_walk_min} min`, title: `Walk ${it.access_walk_min} min to ${it.legs[0]?.board_stop ?? "stop"}` } : null,
+      ...it.legs.map((leg) => ({ icon: "#i-bus", label: leg.route_id, title: `Bus ${leg.route_id}` })),
+    ];
+    // transfer walk between legs (only when the data says so — the
+    // verified corridor's same-stop change reports 0 and is omitted)
+    for (let i = 1; i < it.legs.length; i++) {
+      const tw = it.legs[i].transfer_walk_min;
+      if (tw) seqParts.splice(1 + 2 * (i - 1) + 1, 0, { icon: "#i-walk", label: `${tw} min`, title: `Transfer walk ${tw} min` });
+    }
     const legs = it.legs.map((leg, i) => `
       <div class="dep">
         <span class="dep-t">${esc(leg.board_at_hm)}</span>
@@ -584,6 +622,7 @@ function renderPlan(d, vEl, rEl, sEl) {
           <div><span class="route-chip sm">${esc(it.label)}</span>
                <span class="rname">${esc(it.summary)}</span></div>
         </div>
+        ${sequenceLine(seqParts)}
         <div class="deps">${legs}</div>
         <div class="t-detail">${timed}${it.note ? ` · ${esc(it.note)}` : ""}</div>
       </div>`;
@@ -618,12 +657,27 @@ function renderPlan(d, vEl, rEl, sEl) {
     // progressive disclosure: icon summary + mode chips + check-times
     // visible; steps and secondary info only if the rider wants them
     const hasDetail = steps.length > 0 || links.length > 0;
+    // compact sequence from the derived modes: shuttle → walk → bus
+    // legs (actual route codes only) → transfer; shuttle/walk minutes
+    // are NOT invented, so they appear as icons without a number
+    const seqParts = [];
+    let busIdx = 0;
+    for (const m of (ms.modes || [])) {
+      if (m.mode === "bus") {
+        const code = /t\d+/i.test(m.label) ? m.label.replace(/bus\s*/i, "") : `Bus ${++busIdx}`;
+        seqParts.push({ icon: "#i-bus", label: code, title: m.label });
+      } else if (m.mode === "transfer") {
+        seqParts.push({ icon: "#i-transfer", label: "Transfer", title: "Same-stop change" });
+      }
+      // walk/shuttle: no data-backed minutes exist — skip numbers
+    }
     return `
       <div class="trip planroute manual">
         <div class="t-top">
           <div><span class="route-chip sm">${esc(ms.label)}</span>
                <span class="rname">${esc(ms.summary ?? "")}</span></div>
         </div>
+        ${seqParts.length ? sequenceLine(seqParts) : ""}
         <div class="mode-row">${modes || ""}</div>
         <div class="manual-actions">
           <a class="ghostb sm manual-check" href="${esc((ms.links || [])[0]?.url ?? "#")}" rel="noopener">
