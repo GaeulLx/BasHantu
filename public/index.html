@@ -17,12 +17,6 @@
 <main>
   <!-- ============ HOME ============ -->
   <section id="view-home" class="view">
-    <div class="quicktrip card" onclick="goPlan('12000801','12000750')">
-      <div class="route-chip">T815</div>
-      <div class="qt-text">KK10 → MRT Phileo Damansara<span class="qt-sub">My usual trip — one tap</span></div>
-      <span class="qt-arrow">→</span>
-    </div>
-
     <h2>Plan a journey</h2>
     <div class="card planbox">
       <div class="row endpoints">
@@ -44,23 +38,24 @@
         <input type="time" id="plan-deadline" autocomplete="off">
         <button class="primary" id="plan-go" onclick="planJourney()">Plan</button>
       </div>
-      <div class="mapbox">
+      <details class="mapbox">
+        <summary>Choose points on a map</summary>
         <div class="maptools">
           <button class="ghostb sm" id="pin-pickup-btn" onclick="setPinMode('pickup')">📍 Pin pickup</button>
           <button class="ghostb sm" id="pin-dest-btn" onclick="setPinMode('destination')">📍 Pin destination</button>
           <button class="ghostb sm" onclick="useMyLocation()">📍 Use my location</button>
         </div>
         <div id="map"></div>
-        <div class="mapnote">Tap the map to drop the selected pin. Map tiles © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors. Place data © OpenStreetMap contributors (ODbL). Coordinates stay in your browser.</div>
-      </div>
+        <div class="mapnote">Tap the map to drop the selected pin. Map tiles © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors. Place data © OpenStreetMap contributors (ODbL). Selected points are sent to Bas Hantu to find routes.</div>
+      </details>
     </div>
 
     <div id="plan-verdict" class="verdict hidden">
       <div class="v"></div>
       <div class="r"></div>
-      <div class="note">Direct routes only, no transfers. Times are estimates; live status from the recorder.</div>
+
     </div>
-    <div id="plan-results" class="list"></div>
+    <div id="plan-results" class="list" aria-live="polite"></div>
     <div id="plan-status" class="statusline hidden"></div>
   </section>
 

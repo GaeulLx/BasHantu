@@ -222,14 +222,6 @@ button.danger-outline { background: transparent; color: var(--red); border: 1px 
 .tabbar .tab span { font-size: .6rem; margin-top: 2px; font-weight: 600; }
 .tabbar .tab.active { color: var(--blue); border-top-color: var(--blue); }
 
-/* quick trip card */
-.quicktrip {
-  display: flex; align-items: center; gap: 10px; padding: 14px 16px;
-  cursor: pointer; margin-bottom: 16px;
-}
-.qt-text { flex: 1; font-size: .88rem; font-weight: 600; }
-.qt-sub { display: block; font-size: .68rem; color: var(--text-faint); font-weight: 400; margin-top: 2px; }
-.qt-arrow { color: var(--green); font-size: 1.1rem; }
 .route-chip.sm { font-size: .7rem; padding: 3px 8px; margin: 0; }
 
 /* planner */
@@ -251,18 +243,24 @@ button.danger-outline { background: transparent; color: var(--red); border: 1px 
 .ac-item:active, .ac-item:hover { background: var(--navy-700); }
 
 /* plan results */
-.planroute .rname { font-size: .78rem; color: var(--text-dim); }
+.plan-card-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.planroute p { margin: 8px 0 0; }
+.plan-meta { color: var(--text-dim); font-size: .8rem; line-height: 1.45; }
+.plan-details { margin-top: 10px; }
+.plan-details summary, .mapbox summary { cursor: pointer; color: var(--blue); font-size: .86rem; }
+.plan-details .chip { margin-top: 10px; }
+.plan-legs { padding-left: 1.4rem; margin: 10px 0; font-size: .88rem; line-height: 1.45; }
+.plan-legs li + li { margin-top: 6px; }
 .deps { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
-.dep { display: flex; align-items: center; gap: 8px; font-size: .78rem; }
-.dep-t { font-weight: 700; font-variant-numeric: tabular-nums; width: 42px; }
+.dep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .78rem; }
+.dep-t { font-weight: 700; font-variant-numeric: tabular-nums; }
 .dep-arr { color: var(--text-dim); margin-left: auto; }
-.dep-seen { color: var(--text-faint); font-size: .66rem; }
+
 .nearest {
   font-size: .72rem; color: var(--text-dim); line-height: 1.6;
   padding: 8px 12px; margin-bottom: 6px; border-radius: 10px;
   background: var(--navy-700);
 }
-.nearest .nk { color: var(--green); font-weight: 700; margin-right: 4px; }
 
 /* My Bus route switcher + stop pickers */
 .routeswitch { display: flex; gap: 8px; margin-bottom: 12px; }
@@ -277,18 +275,9 @@ button.danger-outline { background: transparent; color: var(--red); border: 1px 
   border-radius: 10px; border: 1px solid var(--line);
   background: var(--navy-700); color: var(--text);
 }
-.walkstrip {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px;
-  padding: 10px 14px; margin-bottom: 6px; border-radius: 10px;
-  background: var(--navy-700); font-size: .78rem; color: var(--text-dim);
-}
-.walkstrip .ws-label { color: var(--amber); font-weight: 700; }
-.walkstrip .ws-time { font-size: 1rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-.walkstrip .ws-vs { color: var(--text-faint); }
-
 /* map */
 .mapbox { margin-top: 12px; }
-.maptools { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.maptools { margin-top: 10px; display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
 .maptools .ghostb.active { border-color: var(--green); color: var(--green); }
 #map {
   height: 220px; border-radius: 12px; border: 1px solid var(--line);

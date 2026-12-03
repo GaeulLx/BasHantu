@@ -32,14 +32,6 @@ let planTo = null;
 let acTimer = null;
 const LS_RECENT = "bashantu_recent_places";
 
-function goPlan(fromId, toId) {
-  // quick trip: resolve both stops to coordinates and run the
-  // coordinate planner (same path as manual planning)
-  planFrom = null;
-  planTo = null;
-  planJourney();
-}
-
 // Resolve a selection or (developer-only) typed lat,lon to a point.
 // The visible UI only offers places/stops/pins; the lat,lon parser is
 // kept for tests and power users.
@@ -76,7 +68,7 @@ function attachAutocomplete(inputId, acId, setter) {
       try {
         const [placesR, stopsR] = await Promise.all([
           fetch("/api/places?q=" + encodeURIComponent(q)),
-          fetch("/api/stops?q=" + encodeURIComponent(q)),
+          fetch("/api/stops?q=" + encodeURIComponent(q.replace(/^kk\s+kelima$/i, "Kolej Kediaman Kelima"))),
         ]);
         const places = (await placesR.json()).results || [];
         const stops = (await stopsR.json()).stops || [];
@@ -145,15 +137,16 @@ function clearRecentPlaces() {
 function renderChips() {
   const el = document.getElementById("chips");
   if (!el) return;
-  const recents = recentPlaces();
+  const recents = recentPlaces().slice(0, 2);
   const defaults = [
+    { name: "KK Kelima", lat: 3.1267, lon: 101.659745 },
     { name: "KK10", lat: 3.129867, lon: 101.650516 },
     { name: "MRT Phileo Damansara", lat: 3.128419, lon: 101.642747 },
     { name: "KL Sentral", lat: 3.134111, lon: 101.686515 },
   ].filter((d) => !recents.some((r) => r.name === d.name));
-  const chips = [...recents.slice(0, 3), ...defaults].slice(0, 5);
+  const chips = [...recents, ...defaults];
   el.innerHTML = chips.map((c, i) =>
-    `<button class="chip${i < recents.slice(0, 3).length ? " recent" : ""}"
+    `<button class="chip${i < recents.length ? " recent" : ""}"
       onclick="useChip('${esc(c.name).replace(/'/g, "\\'")}', ${c.lat}, ${c.lon})">${esc(c.name)}</button>`
   ).join("");
 }
@@ -197,7 +190,7 @@ function setPinMode(mode) {
     document.querySelector(".mapnote").textContent =
       pinMode === "pickup" ? "Tap the map to set your PICKUP point." : "Tap the map to set your DESTINATION.";
   } else {
-    document.querySelector(".mapnote").textContent = "Select a pin button first, then tap the map. Coordinates stay in your browser.";
+    document.querySelector(".mapnote").textContent = "Select a pin button first, then tap the map.";
   }
 }
 
@@ -234,7 +227,7 @@ function setPointFromMap(lat, lon, which) {
 }
 
 function useMyLocation() {
-  // on tap only; coordinates never leave the browser
+  // Request the device location only when tapped.
   if (!navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(
     (pos) => {
@@ -262,7 +255,11 @@ function initMap() {
     });
   } catch { map = null; }
 }
-initMap();
+document.querySelector(".mapbox").addEventListener("toggle", (event) => {
+  if (!event.currentTarget.open) return;
+  if (map) map.invalidateSize();
+  else initMap();
+});
 
 async function planJourney(preferredRoute) {
   const from = resolvePoint(planFrom, document.getElementById("from-input").value);
@@ -334,71 +331,51 @@ function renderPlan(d, vEl, rEl, sEl) {
   vEl.querySelector(".v").textContent = d.verdict;
   vEl.querySelector(".r").textContent = d.reason ?? "";
 
-  rEl.innerHTML = (d.routes || []).map(c => `
-    <div class="trip planroute">
-      <div class="t-top">
-        <div><span class="route-chip sm">${esc(c.route_id)}</span>
-             <span class="rname">${esc(c.board_stop?.name ?? "")}</span></div>
-        ${c.departures[0] ? `<div class="t-time">${esc(c.departures[0].board_at_hm)}</div>` : ""}
-      </div>
-      <div class="t-detail">
-        ${c.walk_to_min ? `Walk ${esc(c.walk_to_min)} min to board · ` : ""}door-to-door ~${esc(c.total_min)} min
-        ${c.walk_from_min ? ` · plus ${esc(c.walk_from_min)} min walk at the end` : ""}
-      </div>
-      <div class="deps">${c.departures.map(dep => `
-        <div class="dep">
-          <span class="dep-t">${esc(dep.board_at_hm)}</span>
-          ${badge(dep.status)}
-          <span class="dep-arr">arr ${esc(dep.alight_at_hm)}</span>
-          ${dep.seen_age_sec != null ? `<span class="dep-seen">seen ${esc(dep.seen_age_sec)}s ago</span>` : ""}
-        </div>`).join("")}
-      </div>
-      <button type="button" class="chip" data-missed-route="${esc(c.route_id)}">Missed this bus</button>
-    </div>`).join("");
-
-  // nearest stops around each endpoint (coordinate mode)
-  const near = [];
-  if (d.pickup?.stops?.length) {
-    near.push(`<div class="nearest"><span class="nk">Near pickup</span> ` +
-      d.pickup.stops.slice(0, 3).map(s =>
-        `${esc(s.name)} (${esc(s.dist_m)} m, ${esc(s.walk_min)} min walk)`).join(" · ") + "</div>");
-  }
-  if (d.destination?.stops?.length) {
-    near.push(`<div class="nearest"><span class="nk">Near destination</span> ` +
-      d.destination.stops.slice(0, 3).map(s =>
-        `${esc(s.name)} (${esc(s.dist_m)} m, ${esc(s.walk_min)} min walk)`).join(" · ") + "</div>");
-  }
-  if (near.length) {
-    rEl.innerHTML = near.join("") + rEl.innerHTML;
-  }
-
-  // walk comparison strip (coordinate mode): always visible when present
-  if (d.walk && !d.error) {
-    const w = d.walk;
-    const strip = `<div class="walkstrip">
-      <span class="ws-label">🚶 Walking</span>
-      <span class="ws-time">${esc(w.walk_min)} min</span>
-      <span class="ws-dist">${esc(w.walk_dist_m)} m straight-line · approximate</span>
-      ${w.bus_min != null ? `<span class="ws-vs">vs bus ${esc(w.bus_min)} min door-to-door</span>` : ""}
-    </div>`;
-    rEl.innerHTML = strip + rEl.innerHTML;
-  }
-
+  const direct = (d.routes || []).map((bus) => {
+    const next = bus.departures[0];
+    return `
+      <article class="trip planroute">
+        <div class="plan-card-title"><span class="route-chip sm">${esc(bus.route_id)}</span>
+          <strong>About ${esc(bus.total_min)} min total</strong></div>
+        <p>${esc(bus.board_stop.name)} → ${esc(bus.alight_stop.name)}</p>
+        <p class="plan-meta">Walk ${esc(bus.walk_to_min)} min to the stop · Bus around ${esc(next.board_at_hm)}</p>
+        <details class="plan-details">
+          <summary>Departure details</summary>
+          <div class="deps">${bus.departures.map((dep) => `
+            <div class="dep"><span class="dep-t">${esc(dep.board_at_hm)}</span>
+              ${badge(dep.status)}<span class="dep-arr">Arrives ${esc(dep.alight_at_hm)}</span></div>
+          `).join("")}</div>
+          <button type="button" class="chip" data-missed-route="${esc(bus.route_id)}">Missed this bus</button>
+        </details>
+      </article>`;
+  });
+  const transfers = (d.connections || []).map(({ bus, rail }) => `
+    <article class="trip planroute">
+      <div class="plan-card-title"><span class="route-chip sm">${esc(bus.route_id)}</span>
+        <strong>Via ${esc(rail.board_station)}</strong></div>
+      <ol class="plan-legs">
+        <li>Walk about ${esc(bus.walk_to_min)} min to <strong>${esc(bus.board_stop.name)}</strong>.</li>
+        <li>Take <strong>${esc(bus.route_id)}</strong> around ${esc(bus.departures[0].board_at_hm)}.
+          Get off at <strong>${esc(bus.alight_stop.name)}</strong>.</li>
+        <li>Take the <strong>${esc(rail.line)}</strong> towards ${esc(rail.direction)}
+          from ${esc(rail.board_station)} to <strong>${esc(rail.alight_station)}</strong>.</li>
+        ${rail.final_walk ? `<li>${esc(rail.final_walk)}</li>` : ""}
+      </ol>
+      <p class="plan-meta">Bus departures are estimates. Rail times and arrival deadlines are unverified.</p>
+    </article>
+  `);
+  rEl.innerHTML = [
+    ...(direct.length ? ["<h2>Direct buses</h2>", ...direct] : []),
+    ...(transfers.length ? ["<h2>Bus + rail</h2>", ...transfers] : []),
+    ...(d.walk?.walk_dist_m <= 1200 ? [
+      `<p class="plan-meta">Walk the whole way · about ${esc(d.walk.walk_min)} min, straight-line estimate</p>`,
+    ] : []),
+  ].join("");
   rEl.querySelectorAll("[data-missed-route]").forEach((button) => {
     button.addEventListener("click", () => planJourney(button.dataset.missedRoute));
   });
-
-  sEl.textContent = d.total_candidates > (d.routes?.length ?? 0)
-    ? `${d.total_candidates} direct routes found — showing the next ${d.routes.length}.`
-    : "";
+  sEl.textContent = d.total_candidates > direct.length ? `Showing ${direct.length} of ${d.total_candidates} direct routes.` : "";
   sEl.classList.toggle("hidden", !sEl.textContent);
-  // no candidates: never an empty result — show the reason and, when
-  // the API provides them, the nearest pickup stops as the partial option
-  if (!d.routes?.length && !d.error) {
-    rEl.innerHTML =
-      (near.length ? near.join("") : "") +
-      `<div class="empty">${esc(d.reason || "No direct route found — see the nearest stops above, or consider Grab.")}</div>`;
-  }
 }
 
 /* ---------- dialog ---------- */
