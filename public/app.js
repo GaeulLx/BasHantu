@@ -31,10 +31,101 @@ let planFrom = null; // {name, lat, lon} — place, stop, or pin
 let planTo = null;
 let acTimer = null;
 const LS_RECENT = "bashantu_recent_places";
+const LS_FAV_START = "bashantu_favorite_start";
+
+// ---- favorite start (browser-local; replaces the old hardcoded T815
+// quicktrip card, which planned a fixed journey regardless of intent) ----
+function favoriteStart() { return ls(LS_FAV_START, null); }
+
+function renderFavoriteStart() {
+  const fav = favoriteStart();
+  const card = document.getElementById("favcard");
+  const name = document.getElementById("fav-name");
+  const sub = document.getElementById("fav-sub");
+  if (fav && fav.name) {
+    card.classList.remove("fav-notset");
+    name.textContent = fav.name;
+    sub.textContent = "Tap to fill From — To is kept";
+  } else {
+    card.classList.add("fav-notset");
+    name.textContent = "Not set";
+    sub.textContent = "Tap Save start after picking a From below";
+  }
+}
+
+// clicking the card's main action: fill From from the favorite (To is
+// kept, including a typed valid coordinate); focus rules — nothing
+// saved: open the editor; From set and To empty: focus To; both valid:
+// plan
+function useFavoriteStart() {
+  const fav = favoriteStart();
+  if (!fav || !fav.name) {
+    editFavoriteStart();
+    return;
+  }
+  planFrom = { name: fav.name, lat: fav.lat, lon: fav.lon };
+  document.getElementById("from-input").value = fav.name;
+  const toInput = document.getElementById("to-input");
+  const to = planTo ?? resolvePoint(null, toInput.value);
+  if (!to || to.lat == null) {
+    toInput.focus(); // From set, To missing: guide the rider to pick a To
+    return;
+  }
+  planTo = { name: to.label ?? to.name, lat: to.lat, lon: to.lon };
+  planJourney();
+}
+
+function editFavoriteStart() {
+  document.getElementById("fav-editor").classList.remove("hidden");
+  const fav = favoriteStart();
+  if (fav && fav.name) document.getElementById("fav-input").value = fav.name;
+  document.getElementById("fav-input").focus();
+}
+
+// selection made inside the favorite editor's autocomplete
+let favTypedSelection = null;
+
+function saveFavoriteStart() {
+  const text = document.getElementById("fav-input").value.trim();
+  // a selection from autocomplete carries coordinates; typed-only
+  // text without coordinates is not a saveable start
+  const sel = favTypedSelection ?? resolvePoint(null, text);
+  if (!sel || !sel.name && !sel.label) return;
+  const name = sel.name ?? sel.label;
+  lsSet(LS_FAV_START, { name, lat: sel.lat, lon: sel.lon });
+  favTypedSelection = null;
+  document.getElementById("fav-editor").classList.add("hidden");
+  renderFavoriteStart();
+}
+
+function clearFavoriteStart() {
+  localStorage.removeItem(LS_FAV_START);
+  favTypedSelection = null;
+  document.getElementById("fav-input").value = "";
+  document.getElementById("fav-editor").classList.add("hidden");
+  renderFavoriteStart();
+}
+
+// Save the currently selected/typed From as the favorite start
+function saveStartFromSelection() {
+  const sel = planFrom ?? resolvePoint(null, document.getElementById("from-input").value);
+  if (!sel) return;
+  const name = sel.name ?? sel.label;
+  if (!name) return;
+  lsSet(LS_FAV_START, { name, lat: sel.lat, lon: sel.lon });
+  renderFavoriteStart();
+}
+
+// favorite editor gets the same combined autocomplete as From/To
+attachAutocomplete("fav-input", "fav-ac", (sel) => {
+  // typing invalidates the previous selection; only a picked item is
+  // kept as a saveable candidate
+  favTypedSelection = sel ? { name: sel.name, lat: sel.lat, lon: sel.lon } : null;
+});
 
 function goPlan(fromId, toId) {
-  // quick trip: resolve both stops to coordinates and run the
-  // coordinate planner (same path as manual planning)
+  // legacy quick-trip entry point: resolve both stops to coordinates
+  // and run the coordinate planner (kept for tests/power users)
   planFrom = null;
   planTo = null;
   planJourney();
@@ -62,6 +153,51 @@ const KIND_LABEL = {
   hospital: "Hospital", attraction: "Attraction", landmark: "Landmark",
 };
 
+// Local matching suggestions for nicknames the remote stop search
+// misses (exact substring only). Coordinates verified: KK5 is the GTFS
+// stop 12000799 (rapid-bus-mrtfeeder/stops.txt); KK8 is a campus
+// landmark (Kinabalu Residential College, no GTFS stop — no fictitious
+// stop id); Mid Valley mall point is the OSM mall centroid.
+const LOCAL_SUGGESTIONS = [
+  {
+    name: "KK5 — Kolej Kediaman Kelima",
+    kind: "Stop",
+    lat: 3.1267, lon: 101.659745,
+    aliases: ["kk5", "kediaman kelima", "kk kelima", "kelima", "kolej kediaman kelima"],
+  },
+  {
+    name: "KK8 — Kinabalu Residential College (landmark)",
+    kind: "Landmark",
+    lat: 3.12999, lon: 101.64944,
+    aliases: ["kk8", "kinabalu", "kinabalu residential college", "kediaman kelapan", "kedelapan"],
+  },
+  {
+    name: "Mid Valley Megamall",
+    kind: "Mall",
+    lat: 3.11825, lon: 101.677067,
+    aliases: ["mid valley", "midvalley", "megamall", "mv", "the gardens"],
+  },
+];
+
+// normalized-substring match on name + aliases ("kk kelima" hits the
+// KK5 alias; "mid valley meg" hits the mall's name)
+function matchLocalSuggestions(q) {
+  const nq = q.toLowerCase().replace(/\s+/g, " ").trim();
+  if (!nq) return [];
+  return LOCAL_SUGGESTIONS.filter((s) =>
+    s.name.toLowerCase().includes(nq) ||
+    s.aliases.some((a) => nq.includes(a) || a.includes(nq)));
+}
+
+function localSuggestionHtml(matches) {
+  if (!matches.length) return "";
+  return `<div class="ac-group">Suggestions</div>` + matches.map(s =>
+    `<div class="ac-item" data-lat="${esc(s.lat)}" data-lon="${esc(s.lon)}" data-name="${esc(s.name)}">
+       <span class="aci-name">${esc(s.name)}</span>
+       <span class="aci-kind">${esc(s.kind)}</span>
+     </div>`).join("");
+}
+
 // Combined autocomplete: Places (from the bundled OSM dataset) first,
 // then Bus stops. Never an empty list without explanation.
 function attachAutocomplete(inputId, acId, setter) {
@@ -73,6 +209,9 @@ function attachAutocomplete(inputId, acId, setter) {
     const q = input.value.trim();
     if (q.length < 2) { ac.classList.add("hidden"); return; }
     acTimer = setTimeout(async () => {
+      // local suggestions first: always available, independent of the
+      // remote search (nicknames the exact-substring stop API misses)
+      const localHtml = localSuggestionHtml(matchLocalSuggestions(q));
       try {
         const [placesR, stopsR] = await Promise.all([
           fetch("/api/places?q=" + encodeURIComponent(q)),
@@ -80,7 +219,7 @@ function attachAutocomplete(inputId, acId, setter) {
         ]);
         const places = (await placesR.json()).results || [];
         const stops = (await stopsR.json()).stops || [];
-        let html = "";
+        let html = localHtml;
         if (places.length) {
           html += `<div class="ac-group">Places</div>` + places.map(s =>
             `<div class="ac-item place" data-lat="${esc(s.lat)}" data-lon="${esc(s.lon)}" data-name="${esc(s.name)}">
@@ -113,8 +252,24 @@ function attachAutocomplete(inputId, acId, setter) {
           };
         }
       } catch {
-        ac.innerHTML = `<div class="ac-empty">Search unavailable. Try again, or tap the map.</div>`;
+        // remote search failed: keep the local suggestions (retained
+        // remote options are already merged above when the call had
+        // succeeded); never drop them because the API errored
+        ac.innerHTML = localHtml ||
+          `<div class="ac-empty">Search unavailable. Try again, or tap the map.</div>`;
         ac.classList.remove("hidden");
+        for (const el of ac.querySelectorAll(".ac-item")) {
+          el.onclick = () => {
+            const sel = {
+              name: el.dataset.name,
+              lat: +el.dataset.lat, lon: +el.dataset.lon,
+            };
+            setter(sel);
+            input.value = el.dataset.name;
+            ac.classList.add("hidden");
+            rememberRecent(sel);
+          };
+        }
       }
     }, 250);
   });
@@ -325,25 +480,37 @@ function renderPlan(d, vEl, rEl, sEl) {
     sEl.classList.add("hidden");
     return;
   }
+  // public-transport choices first: Wait/Switch/itinerary guidance is
+  // the headline; Grab is a fallback shown after the bus options, and
+  // never as the verdict when any timed bus option exists
   const isWait = d.verdict === "Wait";
   const isGrab = d.verdict === "Consider Grab";
   const isWalk = d.verdict === "Consider walking";
   const isSwitch = d.verdict === "Switch";
+  const isGuidance = d.verdict === "Guidance";
+  const hasTimedOption = (d.routes?.length ?? 0) > 0 || (d.itineraries?.length ?? 0) > 0;
+  const cls = isWait ? "wait"
+    : isSwitch ? "switch"
+    : isGuidance ? "info"
+    : (isWalk || (isGrab && !hasTimedOption)) ? "grab"
+    : "info";
   vEl.classList.remove("hidden");
-  vEl.className = "verdict " + (isWait ? "wait" : isSwitch ? "switch" : (isGrab || isWalk) ? "grab" : "info");
+  vEl.className = "verdict " + cls;
   vEl.querySelector(".v").textContent = d.verdict;
   vEl.querySelector(".r").textContent = d.reason ?? "";
 
-  rEl.innerHTML = (d.routes || []).map(c => `
+  // simplified result cards: clear board → alight, next departure,
+  // arrival estimate; itineraries (multi-leg) rendered separately
+  const routeCard = (c) => `
     <div class="trip planroute">
       <div class="t-top">
         <div><span class="route-chip sm">${esc(c.route_id)}</span>
-             <span class="rname">${esc(c.board_stop?.name ?? "")}</span></div>
+             <span class="rname">${esc(c.board_stop?.name ?? "")} → ${esc(c.alight_stop?.name ?? "")}</span></div>
         ${c.departures[0] ? `<div class="t-time">${esc(c.departures[0].board_at_hm)}</div>` : ""}
       </div>
       <div class="t-detail">
-        ${c.walk_to_min ? `Walk ${esc(c.walk_to_min)} min to board · ` : ""}door-to-door ~${esc(c.total_min)} min
-        ${c.walk_from_min ? ` · plus ${esc(c.walk_from_min)} min walk at the end` : ""}
+        ${c.walk_to_min ? `Walk ${esc(c.walk_to_min)} min to board · ` : ""}${c.departures[0] ? `arr ~${esc(c.departures[0].alight_at_hm)}` : "no departure shown"}
+        ${c.total_min != null ? ` · door-to-door ~${esc(c.total_min)} min` : ""}
       </div>
       <div class="deps">${c.departures.map(dep => `
         <div class="dep">
@@ -354,7 +521,52 @@ function renderPlan(d, vEl, rEl, sEl) {
         </div>`).join("")}
       </div>
       <button type="button" class="chip" data-missed-route="${esc(c.route_id)}">Missed this bus</button>
-    </div>`).join("");
+    </div>`;
+
+  // multi-leg itinerary card: legs board→alight with transfer walks;
+  // end-to-end estimate only when every leg is timetable-backed
+  const itineraryCard = (it) => {
+    const legs = it.legs.map((leg, i) => `
+      <div class="dep">
+        <span class="dep-t">${esc(leg.board_at_hm)}</span>
+        <span class="route-chip sm">${esc(leg.route_id)}</span>
+        ${leg.status ? badge(leg.status) : `<span class="vbadge v-unverified">Scheduled</span>`}
+        <span class="dep-arr">${esc(leg.board_stop)} → ${esc(leg.alight_stop)}, arr ${esc(leg.alight_at_hm)}</span>
+      </div>
+      ${leg.transfer_walk_min ? `<div class="t-detail">↓ ${esc(leg.transfer_walk_min)} min transfer walk</div>` : ""}`).join("");
+    const timed = it.fully_timed
+      ? ` · end-to-end ~${esc(it.total_min)} min`
+      : ` · legs are scheduled times, no end-to-end estimate`;
+    return `
+      <div class="trip planroute itinerary">
+        <div class="t-top">
+          <div><span class="route-chip sm">${esc(it.label)}</span>
+               <span class="rname">${esc(it.summary)}</span></div>
+        </div>
+        <div class="deps">${legs}</div>
+        <div class="t-detail">${timed}${it.note ? ` · ${esc(it.note)}` : ""}</div>
+      </div>`;
+  };
+
+  // manual (untimed) guidance card: numbered steps, no ETA by design
+  const manualCard = (ms) => `
+    <div class="trip planroute manual">
+      <div class="t-top">
+        <div><span class="route-chip sm">${esc(ms.label)}</span></div>
+      </div>
+      <div class="deps">${ms.steps.map((s, i) =>
+        `<div class="dep"><span class="dep-t">${i + 1}</span><span class="dep-arr">${esc(s)}</span></div>`).join("")}
+      </div>
+      <div class="t-detail">${esc(ms.note)}</div>
+    </div>`;
+
+  rEl.innerHTML =
+    (d.itineraries || []).map(itineraryCard).join("") +
+    (d.routes || []).map(routeCard).join("") +
+    (d.manual_sequence ? manualCard(d.manual_sequence) : "") +
+    (d.shuttle_guidance || []).map((g) =>
+      `<div class="nearest"><span class="nk">${esc(g.label)}</span> ${esc(g.via)} · <a href="${esc(g.links?.[0]?.url ?? "#")}" rel="noopener">${esc(g.links?.[0]?.text ?? "official info")}</a> · check operating status with UM</div>`
+    ).join("");
 
   // nearest stops around each endpoint (coordinate mode)
   const near = [];
@@ -388,16 +600,17 @@ function renderPlan(d, vEl, rEl, sEl) {
     button.addEventListener("click", () => planJourney(button.dataset.missedRoute));
   });
 
-  sEl.textContent = d.total_candidates > (d.routes?.length ?? 0)
-    ? `${d.total_candidates} direct routes found — showing the next ${d.routes.length}.`
+  const nOptions = (d.routes?.length ?? 0) + (d.itineraries?.length ?? 0);
+  sEl.textContent = d.total_candidates > nOptions
+    ? `${d.total_candidates} direct routes found — showing the next ${nOptions}.`
     : "";
   sEl.classList.toggle("hidden", !sEl.textContent);
   // no candidates: never an empty result — show the reason and, when
   // the API provides them, the nearest pickup stops as the partial option
-  if (!d.routes?.length && !d.error) {
+  if (!d.routes?.length && !d.itineraries?.length && !d.error) {
     rEl.innerHTML =
       (near.length ? near.join("") : "") +
-      `<div class="empty">${esc(d.reason || "No direct route found — see the nearest stops above, or consider Grab.")}</div>`;
+      `<div class="empty">${esc(d.reason || "No direct route found — see the nearest stops above.")}</div>`;
   }
 }
 
@@ -864,12 +1077,16 @@ function resetAll() {
     if (!ok) return;
     localStorage.removeItem(LS_EXP);
     localStorage.removeItem(LS_PROFILE);
+    localStorage.removeItem(LS_FAV_START);
+    favTypedSelection = null;
     renderExpenses();
+    renderFavoriteStart();
   });
 }
 
 /* ---------- init ---------- */
 document.getElementById("profile").value = ls(LS_PROFILE, "standard");
+renderFavoriteStart();
 load();
 loadFare();
 setInterval(load, 60000);

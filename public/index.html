@@ -17,17 +17,38 @@
 <main>
   <!-- ============ HOME ============ -->
   <section id="view-home" class="view">
-    <div class="quicktrip card" onclick="goPlan('12000801','12000750')">
-      <div class="route-chip">T815</div>
-      <div class="qt-text">KK10 → MRT Phileo Damansara<span class="qt-sub">My usual trip — one tap</span></div>
-      <span class="qt-arrow">→</span>
+    <!-- favorite start: browser-local, replaces the old hardcoded
+         T815 quicktrip (dead whenever the selected From differed) -->
+    <div class="quicktrip card favcard" id="favcard">
+      <div class="fav-top">
+        <div class="fav-label">Favorite start</div>
+        <button class="ghostb sm" id="fav-edit" onclick="editFavoriteStart()">Edit</button>
+      </div>
+      <div class="fav-main" id="fav-main" onclick="useFavoriteStart()" role="button" tabindex="0" aria-label="Fill From with your favorite start">
+        <div class="qt-text"><span id="fav-name">Not set</span><span class="qt-sub" id="fav-sub">Tap Save start after picking a From below</span></div>
+        <span class="qt-arrow">→</span>
+      </div>
+      <div class="fav-editor hidden" id="fav-editor">
+        <label for="fav-input">Favorite start — search a place or stop</label>
+        <div class="stopfield">
+          <input id="fav-input" type="text" placeholder="e.g. KK10, KK5 (Kolej Kediaman Kelima), Mid Valley…" autocomplete="off">
+          <div class="ac hidden" id="fav-ac"></div>
+        </div>
+        <div class="row">
+          <button class="primary sm" onclick="saveFavoriteStart()">Save</button>
+          <button class="danger-outline sm" onclick="clearFavoriteStart()">Clear</button>
+        </div>
+      </div>
     </div>
 
     <h2>Plan a journey</h2>
     <div class="card planbox">
       <div class="row endpoints">
         <label for="from-input">Where from?</label>
-        <button class="ghostb sm swap-btn" id="swap-btn" onclick="swapEndpoints()" aria-label="Swap from and to">⇅</button>
+        <span>
+          <button class="ghostb sm" id="save-start-btn" onclick="saveStartFromSelection()" title="Save this From as your favorite start">★ Save start</button>
+          <button class="ghostb sm swap-btn" id="swap-btn" onclick="swapEndpoints()" aria-label="Swap from and to">⇅</button>
+        </span>
       </div>
       <div class="stopfield">
         <input id="from-input" type="text" placeholder="Search a place or stop…" autocomplete="off">
