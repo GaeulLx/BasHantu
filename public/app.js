@@ -473,23 +473,163 @@ function render(d) {
   if (isStale) v.classList.add("stale");
 }
 
+/* ---------- My Bus: featured-route switcher ---------- */
+const MYBUS_ROUTES = {
+  t815: { chips: [
+    { label: "KK10 → Phileo", from: "KOLEJ KEDIAMAN KESEPULUH", to: "MRT PHILEO DAMANSARA PINTU A" },
+    { label: "Phileo → KK10", from: "MRT PHILEO DAMANSARA PINTU A", to: "KOLEJ KEDIAMAN KESEPULUH" },
+  ], defaultFrom: "KOLEJ KEDIAMAN KESEPULUH", defaultTo: "MRT PHILEO DAMANSARA PINTU A",
+     hasFare: true },
+  t789: { chips: [
+    { label: "LRT Univ → Perpustakaan UM", from: "KL1440 LRT UNIVERSITI (TIMUR)", to: "KL1109 PERPUSTAKAAN UM" },
+    { label: "LRT Univ → KD Pertama", from: "KL1440 LRT UNIVERSITI (TIMUR)", to: "KL1103 KOLEJ KEDIAMAN PERTAMA UM" },
+    { label: "Perpustakaan UM → LRT Univ", from: "KL1109 PERPUSTAKAAN UM", to: "KL1440 LRT UNIVERSITI (TIMUR)" },
+  ], defaultFrom: "KL1440 LRT UNIVERSITI (TIMUR)", defaultTo: "KL1109 PERPUSTAKAAN UM",
+     hasFare: false },
+};
+let myBusRoute = "t815";
+
+function setMyBusRoute(key) {
+  myBusRoute = key;
+  for (const k of ["t815", "t789"]) {
+    document.getElementById("rs-" + k).classList.toggle("active", k === key);
+  }
+  document.getElementById("mb-route-chip").textContent = key === "t815" ? "T815" : "T789";
+  document.getElementById("mb-note").textContent = key === "t815"
+    ? "No direct alternative bus on this route. T815 is a one-way loop; all times are estimates."
+    : "T789 is a one-way loop (LRT Universiti – UM – Pantai Hillpark); all times are estimates.";
+  // reset selects (options load with the first API response)
+  const fromSel = document.getElementById("mb-from");
+  const toSel = document.getElementById("mb-to");
+  fromSel.innerHTML = ""; toSel.innerHTML = "";
+  renderMyBusChips();
+  load();
+  // fare: T815 keeps its fare card; T789 has no verified source yet
+  document.getElementById("farebox").classList.toggle("hidden", !MYBUS_ROUTES[key].hasFare);
+}
+
+// when the route API returns its stop list, populate the From/To selects
+function fillRouteSelects(stopNames, fromName, toName) {
+  const fromSel = document.getElementById("mb-from");
+  const toSel = document.getElementById("mb-to");
+  const opts = stopNames.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  fromSel.innerHTML = opts;
+  toSel.innerHTML = opts;
+  fromSel.value = fromName;
+  toSel.value = toName;
+}
+
+function renderMyBusChips() {
+  const cfg = MYBUS_ROUTES[myBusRoute];
+  const el = document.getElementById("mb-chips");
+  el.innerHTML = cfg.chips.map((c) =>
+    `<button class="chip" onclick="useMyBusChip('${esc(c.from).replace(/'/g, "\\'")}', '${esc(c.to).replace(/'/g, "\\'")}')">${esc(c.label)}</button>`
+  ).join("");
+}
+function useMyBusChip(from, to) {
+  document.getElementById("mb-from").value = from;
+  document.getElementById("mb-to").value = to;
+  load();
+}
+renderMyBusChips();
+
+
+/* render the generalised /api/route response into the My Bus view */
+function renderRoute(d) {
+  const v = document.getElementById("verdict");
+  const t = document.getElementById("trips");
+  const stat = document.getElementById("route-stat");
+  if (d.error) {
+    v.classList.remove("hidden");
+    v.className = "verdict info";
+    v.querySelector(".v").textContent = d.error;
+    v.querySelector(".r").textContent = "";
+    t.innerHTML = "";
+    stat.classList.add("hidden");
+    return;
+  }
+  const isWait = d.verdict === "Wait";
+  v.classList.remove("hidden");
+  v.className = "verdict " + (isWait ? "wait" : d.verdict === "Consider Grab" ? "grab" : "info");
+  v.querySelector(".v").textContent = d.verdict;
+  v.querySelector(".r").textContent = d.reason;
+
+  // route-level stat line (headway rule detail for T789)
+  if (d.route_detail && d.route_detail.rule === "headway") {
+    const rd = d.route_detail;
+    stat.classList.remove("hidden");
+    stat.innerHTML = `Route status: ${badge(d.route_status)} · ` +
+      `${rd.observed_vehicles} live bus${rd.observed_vehicles === 1 ? "" : "es"} seen ` +
+      `(expected ~${rd.expected_in_service ?? "?"} in service — ${rd.loop_min}-min loop / ${rd.headway_min}-min headway)` +
+      (rd.minutes_since_bus_near_from != null
+        ? ` · last bus near ${esc(d.from.name)} ${rd.minutes_since_bus_near_from} min ago` : "") +
+      (rd.service_note ? ` · ${esc(rd.service_note)}` : "");
+  } else {
+    stat.classList.add("hidden");
+  }
+
+  t.innerHTML = (d.trips || []).map(tr => `
+    <div class="trip">
+      <div class="t-top">
+        <div><div class="t-time">${esc(tr.board_at_hm)}</div>
+             <div class="t-eta">at ${esc(d.from.name)} · arr ${esc(d.to.name)} ${esc(tr.arrive_to_hm)}</div></div>
+        ${badge(tr.status)}
+      </div>
+      ${tr.status === "Delayed" ? `<div class="t-detail">Running ~${esc(tr.delay_min)} min late (estimate).</div>` : ""}
+      ${tr.bus_near ? `<div class="t-detail">Last seen near ${esc(tr.bus_near)}${tr.bus_seen_age_sec != null ? ", " + esc(tr.bus_seen_age_sec) + "s ago" : ""}.</div>` : ""}
+    </div>`).join("") ||
+    `<div class="empty">${esc(d.reason || "No upcoming trips.")}</div>`;
+
+  // walk comparison + long-way-round note
+  if (d.long_way_round) {
+    v.className = "verdict grab";
+  }
+  const st = document.getElementById("status");
+  if (d.data && d.data.recorder_live) {
+    st.textContent = "Live — recorder updated a minute ago";
+    st.className = "statusline live";
+  } else {
+    st.textContent = "Live data unavailable — timetable only";
+    st.className = "statusline down";
+  }
+}
+
 async function load() {
   const dl = document.getElementById("deadline").value;
   const go = document.getElementById("go");
   const st = document.getElementById("status");
+  const cfg = MYBUS_ROUTES[myBusRoute];
+  const fromName = document.getElementById("mb-from").value || cfg.defaultFrom;
+  const toName = document.getElementById("mb-to").value || cfg.defaultTo;
+
   go.disabled = true;
   go.textContent = "…";
   st.textContent = "Loading live data…";
   st.className = "statusline";
   try {
-    const q = dl ? "?deadline=" + encodeURIComponent(dl) : "";
-    const r = await fetch("/api/t815" + q);
+    const isLegacyT815 = myBusRoute === "t815" &&
+      fromName === cfg.defaultFrom && toName === cfg.defaultTo;
+    let r;
+    if (isLegacyT815) {
+      const q = dl ? "?deadline=" + encodeURIComponent(dl) : "";
+      r = await fetch("/api/t815" + q);
+    } else {
+      const q = new URLSearchParams({ from: fromName, to: toName });
+      if (dl) q.set("deadline", dl);
+      r = await fetch("/api/route/" + myBusRoute + "?" + q);
+    }
     if (!r.ok) {
       let msg = `API error (${r.status})`;
       try { const j = await r.json(); if (j.error) msg = j.error; } catch {}
       render({ error: msg });
     } else {
-      render(await r.json());
+      const d = await r.json();
+      if (!isLegacyT815 && d.stops) {
+        fillRouteSelects(d.stops, fromName, toName);
+        renderRoute(d);
+      } else {
+        render(d);
+      }
     }
   } catch (e) {
     render({ error: "Could not reach the API: " + e.message });

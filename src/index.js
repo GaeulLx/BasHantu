@@ -11,6 +11,7 @@
 import bindings from "gtfs-realtime-bindings";
 const { FeedMessage } = bindings.transit_realtime;
 import { handleT815 } from "./api.js";
+import { handleFeaturedRoute } from "./route.js";
 import { handleFares } from "./fares.js";
 import { handlePlan, handleStops, handleNearbyStops, handlePlanCoords } from "./plan.js";
 import { handlePlaces } from "./places.js";
@@ -18,12 +19,11 @@ import { handlePlaces } from "./places.js";
 
 const CATEGORIES = ["rapid-bus-kl", "rapid-bus-mrtfeeder"];
 
-// Per-category cadence: mrtfeeder (T815's feed) every minute; the busier
-// but less critical KL feed every 5th minute to halve our request rate.
-// A category polls when the Malaysia-time minute-of-hour is a multiple
-// of its interval; mrtfeeder's interval of 1 always matches.
+// Per-category cadence: both feeds every minute (T789 ghost detection
+// needs KL at full resolution, same as mrtfeeder for T815). With the
+// single retry, worst case stays at 4 requests/minute.
 const POLL_INTERVALS = {
-  "rapid-bus-kl": 5,
+  "rapid-bus-kl": 1,
   "rapid-bus-mrtfeeder": 1,
 };
 
@@ -289,6 +289,9 @@ export default {
     }
     if (url.pathname === "/api/t815") {
       return handleT815(request, env);
+    }
+    if (url.pathname.startsWith("/api/route/")) {
+      return handleFeaturedRoute(request, env);
     }
     if (url.pathname === "/api/fares") {
       return handleFares(request);

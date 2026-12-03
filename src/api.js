@@ -91,18 +91,19 @@ export function nextTrips(cfg, nowSec, n = 5) {
 }
 
 /**
- * Find this trip's bus in the latest mrtfeeder snapshot(s).
- * Returns { vehicle, snapshot_age_sec } or null. Looks back up to
- * 3 snapshots (with D1 gaps in mind) but only accepts a sighting whose
- * own timestamp is within 10 minutes.
+ * Find this trip's bus in the latest snapshot(s) of a feed category
+ * (defaults to mrtfeeder — T815's feed). Returns { vehicle, snapshot_ts,
+ * age } or null. Looks back up to 3 snapshots but only accepts a
+ * sighting whose own timestamp is within 10 minutes.
  */
-export async function findVehicle(db, tripId, nowSec) {
+export async function findVehicle(db, tripId, nowSec, category = "rapid-bus-mrtfeeder") {
   const rows = await db
     .prepare(
       `SELECT poll_ts, vehicles FROM poll_snapshots
-       WHERE category = 'rapid-bus-mrtfeeder'
+       WHERE category = ?
        ORDER BY poll_ts DESC LIMIT 3`
     )
+    .bind(category)
     .all();
   for (const r of rows.results ?? []) {
     const vehicles = JSON.parse(r.vehicles);

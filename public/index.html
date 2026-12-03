@@ -66,12 +66,17 @@
 
   <!-- legacy T815 detail view (linked from quick trip) -->
   <section id="view-t815" class="view hidden">
+    <div class="routeswitch">
+      <button class="rswitch-btn active" id="rs-t815" onclick="setMyBusRoute('t815')">T815</button>
+      <button class="rswitch-btn" id="rs-t789" onclick="setMyBusRoute('t789')">T789</button>
+    </div>
     <div class="journeycard">
-      <div class="route-chip">T815</div>
-      <div class="journey">
-        <div class="jline"><span class="dot"></span>KK10 · Kolej Kediaman Kesepuluh</div>
-        <div class="jline"><span class="dot dest"></span>MRT Phileo Damansara</div>
-      </div>
+      <div class="route-chip" id="mb-route-chip">T815</div>
+      <label for="mb-from">From</label>
+      <select id="mb-from" onchange="loadMyBus()"></select>
+      <label for="mb-to">To</label>
+      <select id="mb-to" onchange="loadMyBus()"></select>
+      <div class="chips" id="mb-chips"></div>
       <label for="deadline">Need to arrive by</label>
       <div class="row">
         <input type="time" id="deadline" autocomplete="off">
@@ -82,8 +87,10 @@
     <div id="verdict" class="verdict hidden">
       <div class="v"></div>
       <div class="r"></div>
-      <div class="note">No direct alternative bus on this route. T815 is a one-way loop; all times are estimates.</div>
+      <div class="note" id="mb-note">No direct alternative bus on this route. T815 is a one-way loop; all times are estimates.</div>
     </div>
+
+    <div id="route-stat" class="nearest hidden"></div>
 
     <h2>Ghost watch — next buses</h2>
     <div id="trips" class="list"></div>
