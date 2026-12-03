@@ -17,6 +17,15 @@ import { handlePlan, handleStops } from "./plan.js";
 
 const CATEGORIES = ["rapid-bus-kl", "rapid-bus-mrtfeeder"];
 
+// Per-category cadence: mrtfeeder (T815's feed) every minute; the busier
+// but less critical KL feed every 5th minute to halve our request rate.
+// A category polls when the Malaysia-time minute-of-hour is a multiple
+// of its interval; mrtfeeder's interval of 1 always matches.
+const POLL_INTERVALS = {
+  "rapid-bus-kl": 5,
+  "rapid-bus-mrtfeeder": 1,
+};
+
 const REALTIME_URLS = {
   "rapid-bus-kl":
     "https://api.data.gov.my/gtfs-realtime/vehicle-position/prasarana?category=rapid-bus-kl",
@@ -143,13 +152,23 @@ async function writeSnapshot(db, category, snap) {
 }
 
 /**
- * Cron entry point: poll each category in sequence (kl then mrtfeeder),
- * snapshot each, record each result in polls. One feed request plus at
- * most one retry per category keeps us under 4 requests/minute total.
+ * Cron entry point: fires every minute. mrtfeeder polls each run;
+ * rapid-bus-kl only on minutes where minute-of-hour % 5 === 0, cutting
+ * its request volume by 5x. With retries, worst case stays at
+ * 2 requests in a minute (mrtfeeder + retry), 4 on a 5th minute.
+ * Skipped minutes record nothing for that category — by design, so
+ * gap detection treats them the same as before.
  */
 export async function scheduled(event, env, ctx) {
   const db = env.DB;
+  const mytMinute = new Date(
+    (Math.floor(Date.now() / 1000) + 8 * 3600) * 1000
+  ).getUTCMinutes();
+
   for (const category of CATEGORIES) {
+    const interval = POLL_INTERVALS[category] ?? 1;
+    if (mytMinute % interval !== 0) continue;
+
     try {
       const feed = await fetchFeed(REALTIME_URLS[category]);
       const snap = buildSnapshot(feed);
