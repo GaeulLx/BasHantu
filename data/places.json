@@ -1,0 +1,2062 @@
+{
+ "license": "ODbL 1.0, (c) OpenStreetMap contributors",
+ "attribution": "Place data (c) OpenStreetMap contributors, ODbL",
+ "generated": "2026-12-03",
+ "source": "One-time Overpass build + verified GTFS stops (T815 corridor)",
+ "places": [
+  {
+   "name": "Hospital Tawakal",
+   "kind": "hospital",
+   "lat": 3.177211,
+   "lon": 101.699792,
+   "aliases": [],
+   "src": "osm:n312108493"
+  },
+  {
+   "name": "Aquaria KLCC",
+   "kind": "attraction",
+   "lat": 3.153344,
+   "lon": 101.713059,
+   "aliases": [],
+   "src": "osm:n1456303681"
+  },
+  {
+   "name": "Muzium Petaling Jaya",
+   "kind": "attraction",
+   "lat": 3.105325,
+   "lon": 101.65036,
+   "aliases": [
+    "Petaling Jaya Museum"
+   ],
+   "src": "osm:n1524273574"
+  },
+  {
+   "name": "KMI Kelana Jaya Medical Centre",
+   "kind": "hospital",
+   "lat": 3.108436,
+   "lon": 101.595321,
+   "aliases": [],
+   "src": "osm:n1631398125"
+  },
+  {
+   "name": "London Children's Clinic",
+   "kind": "hospital",
+   "lat": 3.184629,
+   "lon": 101.60779,
+   "aliases": [],
+   "src": "osm:n1730075068"
+  },
+  {
+   "name": "National Blood Bank Malaysia",
+   "kind": "hospital",
+   "lat": 3.173267,
+   "lon": 101.706396,
+   "aliases": [],
+   "src": "osm:n1813382765"
+  },
+  {
+   "name": "Upside Down House",
+   "kind": "attraction",
+   "lat": 3.151461,
+   "lon": 101.70276,
+   "aliases": [],
+   "src": "osm:n1919710738"
+  },
+  {
+   "name": "Galeri Interaktif NRE",
+   "kind": "attraction",
+   "lat": 3.150061,
+   "lon": 101.702418,
+   "aliases": [
+    "Forestry Information Centre"
+   ],
+   "src": "osm:n1919715404"
+  },
+  {
+   "name": "KB02 Seputeh",
+   "kind": "station",
+   "lat": 3.113687,
+   "lon": 101.68142,
+   "aliases": [
+    "Seputeh",
+    "KTM Seputeh"
+   ],
+   "src": "osm:n2573301359"
+  },
+  {
+   "name": "Sarawak Flagpole",
+   "kind": "attraction",
+   "lat": 3.147735,
+   "lon": 101.693423,
+   "aliases": [],
+   "src": "osm:n3338501983"
+  },
+  {
+   "name": "Kuala Lumpur City Gallery",
+   "kind": "attraction",
+   "lat": 3.147241,
+   "lon": 101.693372,
+   "aliases": [
+    "Galeri Kuala Lumpur"
+   ],
+   "src": "osm:n4283481889"
+  },
+  {
+   "name": "Little India",
+   "kind": "attraction",
+   "lat": 3.129054,
+   "lon": 101.68404,
+   "aliases": [
+    "十五碑小印度"
+   ],
+   "src": "osm:n4327707896"
+  },
+  {
+   "name": "Muzium Polis Diraja Malaysia",
+   "kind": "attraction",
+   "lat": 3.140939,
+   "lon": 101.688914,
+   "aliases": [
+    "Royal Malaysia Police Museum"
+   ],
+   "src": "osm:n4329258589"
+  },
+  {
+   "name": "Rumah Sewa Elliani",
+   "kind": "attraction",
+   "lat": 3.092023,
+   "lon": 101.602208,
+   "aliases": [],
+   "src": "osm:n4354929690"
+  },
+  {
+   "name": "KL Tower Mini Zoo",
+   "kind": "attraction",
+   "lat": 3.152641,
+   "lon": 101.703505,
+   "aliases": [],
+   "src": "osm:n4400794173"
+  },
+  {
+   "name": "Herbarium",
+   "kind": "attraction",
+   "lat": 3.146841,
+   "lon": 101.686942,
+   "aliases": [],
+   "src": "osm:n4525948489"
+  },
+  {
+   "name": "Institut Pendidikan Guru Kampus Bahasa Antarabangsa",
+   "kind": "university",
+   "lat": 3.121414,
+   "lon": 101.664226,
+   "aliases": [
+    "Institute of Teacher Education, International Languages Campus"
+   ],
+   "src": "osm:n4712134760"
+  },
+  {
+   "name": "UMMC Main Lobby",
+   "kind": "hospital",
+   "lat": 3.112535,
+   "lon": 101.65268,
+   "aliases": [
+    "Lobi Utama PPUM"
+   ],
+   "src": "osm:n4713094662"
+  },
+  {
+   "name": "OUM PJ LC",
+   "kind": "university",
+   "lat": 3.112049,
+   "lon": 101.631037,
+   "aliases": [],
+   "src": "osm:n4736538700"
+  },
+  {
+   "name": "Damai Service Hospital",
+   "kind": "hospital",
+   "lat": 3.170144,
+   "lon": 101.69502,
+   "aliases": [],
+   "src": "osm:n4736590223"
+  },
+  {
+   "name": "Kiara Medical Centre",
+   "kind": "hospital",
+   "lat": 3.173035,
+   "lon": 101.691242,
+   "aliases": [
+    "Lourdes Medical Centre"
+   ],
+   "src": "osm:n4740267123"
+  },
+  {
+   "name": "Taksu Gallery",
+   "kind": "attraction",
+   "lat": 3.172066,
+   "lon": 101.732683,
+   "aliases": [],
+   "src": "osm:n4817168621"
+  },
+  {
+   "name": "Malaysia Chocolate Museum",
+   "kind": "attraction",
+   "lat": 3.155743,
+   "lon": 101.568956,
+   "aliases": [],
+   "src": "osm:n4823046824"
+  },
+  {
+   "name": "Open University Malaysia",
+   "kind": "university",
+   "lat": 3.196566,
+   "lon": 101.727151,
+   "aliases": [],
+   "src": "osm:n4964906284"
+  },
+  {
+   "name": "KJ15 KL Sentral",
+   "kind": "station",
+   "lat": 3.134111,
+   "lon": 101.686515,
+   "aliases": [
+    "KL Sentral",
+    "Stesen KL Sentral"
+   ],
+   "src": "osm:n5391767170"
+  },
+  {
+   "name": "KJ10 KLCC",
+   "kind": "station",
+   "lat": 3.159247,
+   "lon": 101.713366,
+   "aliases": [
+    "KLCC",
+    "Stesen KLCC"
+   ],
+   "src": "osm:n5391966854"
+  },
+  {
+   "name": "Global Doctors Hospital",
+   "kind": "hospital",
+   "lat": 3.168452,
+   "lon": 101.648759,
+   "aliases": [],
+   "src": "osm:n5418179021"
+  },
+  {
+   "name": "Universiti Kuala Lumpur",
+   "kind": "university",
+   "lat": 3.159334,
+   "lon": 101.701309,
+   "aliases": [
+    "UniKL MIIT"
+   ],
+   "src": "osm:n5426265524"
+  },
+  {
+   "name": "Old KL Train Station",
+   "kind": "attraction",
+   "lat": 3.139761,
+   "lon": 101.693355,
+   "aliases": [],
+   "src": "osm:n5729567223"
+  },
+  {
+   "name": "Ohana Specialist Hospital",
+   "kind": "hospital",
+   "lat": 3.196295,
+   "lon": 101.727566,
+   "aliases": [],
+   "src": "osm:n5785440554"
+  },
+  {
+   "name": "Menara Kuala Lumpur",
+   "kind": "attraction",
+   "lat": 3.152859,
+   "lon": 101.70376,
+   "aliases": [
+    "Kuala Lumpur Tower"
+   ],
+   "src": "osm:n5839389988"
+  },
+  {
+   "name": "Emergency & Trauma",
+   "kind": "hospital",
+   "lat": 3.171928,
+   "lon": 101.701311,
+   "aliases": [],
+   "src": "osm:n5940936663"
+  },
+  {
+   "name": "Jabatan Patologi",
+   "kind": "hospital",
+   "lat": 3.172,
+   "lon": 101.700909,
+   "aliases": [],
+   "src": "osm:n5940936664"
+  },
+  {
+   "name": "Kompleks Dewan Bedah (IUN)",
+   "kind": "hospital",
+   "lat": 3.17296,
+   "lon": 101.699856,
+   "aliases": [],
+   "src": "osm:n5993435846"
+  },
+  {
+   "name": "Dermatologi",
+   "kind": "hospital",
+   "lat": 3.172408,
+   "lon": 101.700087,
+   "aliases": [],
+   "src": "osm:n5993583341"
+  },
+  {
+   "name": "Kompleks MRI Jabatan Radiologi",
+   "kind": "hospital",
+   "lat": 3.172961,
+   "lon": 101.70059,
+   "aliases": [
+    "X-Ray"
+   ],
+   "src": "osm:n5993583360"
+  },
+  {
+   "name": "Wawasan Open University",
+   "kind": "university",
+   "lat": 3.122454,
+   "lon": 101.729296,
+   "aliases": [],
+   "src": "osm:n6073448938"
+  },
+  {
+   "name": "HELP University",
+   "kind": "university",
+   "lat": 3.15203,
+   "lon": 101.671256,
+   "aliases": [],
+   "src": "osm:n6073448941"
+  },
+  {
+   "name": "Jabatan Diatetik & Sajian",
+   "kind": "hospital",
+   "lat": 3.171112,
+   "lon": 101.701812,
+   "aliases": [
+    "Jabatan Sajian Diatetik"
+   ],
+   "src": "osm:n6092249094"
+  },
+  {
+   "name": "Radioterapi, Onkologi & Perubatan Nuklear",
+   "kind": "hospital",
+   "lat": 3.172175,
+   "lon": 101.702866,
+   "aliases": [],
+   "src": "osm:n6092249096"
+  },
+  {
+   "name": "Blok Kejuruteraan",
+   "kind": "hospital",
+   "lat": 3.172746,
+   "lon": 101.703346,
+   "aliases": [],
+   "src": "osm:n6092249098"
+  },
+  {
+   "name": "Komples Rawatan & Rawatan Harian (SCACC)",
+   "kind": "hospital",
+   "lat": 3.17061,
+   "lon": 101.699141,
+   "aliases": [],
+   "src": "osm:n6113367174"
+  },
+  {
+   "name": "Klinik Rehabilitasi",
+   "kind": "hospital",
+   "lat": 3.173162,
+   "lon": 101.700424,
+   "aliases": [
+    "Jabatan Rehabilisasi"
+   ],
+   "src": "osm:n6139028603"
+  },
+  {
+   "name": "Jabatan Psiakitri",
+   "kind": "hospital",
+   "lat": 3.1714,
+   "lon": 101.703154,
+   "aliases": [],
+   "src": "osm:n6156405664"
+  },
+  {
+   "name": "Malaysia Cartoon & Comic House",
+   "kind": "attraction",
+   "lat": 3.146807,
+   "lon": 101.68668,
+   "aliases": [],
+   "src": "osm:n6367206585"
+  },
+  {
+   "name": "AG7 SP7 KJ13 Masjid Jamek",
+   "kind": "station",
+   "lat": 3.149408,
+   "lon": 101.696461,
+   "aliases": [
+    "Masjid Jamek",
+    "SP7 KJ13 Masjid Jamek",
+    "Stesen Masjid Jamek"
+   ],
+   "src": "osm:n6502502981"
+  },
+  {
+   "name": "Mini Stonehenge",
+   "kind": "attraction",
+   "lat": 3.140404,
+   "lon": 101.687737,
+   "aliases": [
+    "Mini Stone Henge"
+   ],
+   "src": "osm:n7192886087"
+  },
+  {
+   "name": "Muzium Seni Kraf Orang Asli",
+   "kind": "attraction",
+   "lat": 3.137747,
+   "lon": 101.688532,
+   "aliases": [
+    "Orang Asli Craft Museum"
+   ],
+   "src": "osm:n7217517474"
+  },
+  {
+   "name": "Planetarium Negara",
+   "kind": "attraction",
+   "lat": 3.139486,
+   "lon": 101.689303,
+   "aliases": [
+    "National Planetarium"
+   ],
+   "src": "osm:n7221496859"
+  },
+  {
+   "name": "Nickelodeon Lost Lagoon",
+   "kind": "attraction",
+   "lat": 3.06788,
+   "lon": 101.606693,
+   "aliases": [],
+   "src": "osm:n7741143506"
+  },
+  {
+   "name": "Wildlife Park",
+   "kind": "attraction",
+   "lat": 3.069313,
+   "lon": 101.605653,
+   "aliases": [],
+   "src": "osm:n7741143507"
+  },
+  {
+   "name": "Water Park",
+   "kind": "attraction",
+   "lat": 3.07081,
+   "lon": 101.606933,
+   "aliases": [],
+   "src": "osm:n7741143508"
+  },
+  {
+   "name": "Amusement Park",
+   "kind": "attraction",
+   "lat": 3.071915,
+   "lon": 101.604509,
+   "aliases": [],
+   "src": "osm:n7741143509"
+  },
+  {
+   "name": "Scream Park",
+   "kind": "attraction",
+   "lat": 3.070935,
+   "lon": 101.605566,
+   "aliases": [],
+   "src": "osm:n7741143510"
+  },
+  {
+   "name": "X Park",
+   "kind": "attraction",
+   "lat": 3.068483,
+   "lon": 101.608392,
+   "aliases": [],
+   "src": "osm:n7741143511"
+  },
+  {
+   "name": "Berjaya Times Square Theme Park",
+   "kind": "attraction",
+   "lat": 3.142165,
+   "lon": 101.710564,
+   "aliases": [
+    "Berjaya Times Square Indoor Park"
+   ],
+   "src": "osm:n7996342620"
+  },
+  {
+   "name": "Muzium Geologi",
+   "kind": "attraction",
+   "lat": 3.122288,
+   "lon": 101.652409,
+   "aliases": [
+    "Geology Museum"
+   ],
+   "src": "osm:n9196355756"
+  },
+  {
+   "name": "Akademi Pengajian Melayu",
+   "kind": "university",
+   "lat": 3.124755,
+   "lon": 101.652482,
+   "aliases": [
+    "Academy of Malay Studies"
+   ],
+   "src": "osm:n9197840692"
+  },
+  {
+   "name": "Fakulti Seni Kreatif",
+   "kind": "university",
+   "lat": 3.121143,
+   "lon": 101.657003,
+   "aliases": [
+    "Faculty of Creative Arts"
+   ],
+   "src": "osm:n9197859028"
+  },
+  {
+   "name": "Pusat Sukan & Sains Eksesais",
+   "kind": "university",
+   "lat": 3.130039,
+   "lon": 101.659698,
+   "aliases": [
+    "Centre for Sport & Exercise Sciences"
+   ],
+   "src": "osm:n9197859039"
+  },
+  {
+   "name": "Gunung Berapi",
+   "kind": "attraction",
+   "lat": 3.069111,
+   "lon": 101.606764,
+   "aliases": [],
+   "src": "osm:n9223958892"
+  },
+  {
+   "name": "Sentul Medical Centre",
+   "kind": "hospital",
+   "lat": 3.174071,
+   "lon": 101.692707,
+   "aliases": [],
+   "src": "osm:n9450434088"
+  },
+  {
+   "name": "Selangor Business School",
+   "kind": "university",
+   "lat": 3.099879,
+   "lon": 101.642624,
+   "aliases": [],
+   "src": "osm:n9498789198"
+  },
+  {
+   "name": "University of Malaya Graduate School of Business",
+   "kind": "university",
+   "lat": 3.119383,
+   "lon": 101.653265,
+   "aliases": [
+    "Pusat Pengajian Siswazah Perniagaan Universiti Malaya"
+   ],
+   "src": "osm:n9509703336"
+  },
+  {
+   "name": "Memorial Lim Lian Geok",
+   "kind": "attraction",
+   "lat": 3.137045,
+   "lon": 101.701202,
+   "aliases": [],
+   "src": "osm:n9572727988"
+  },
+  {
+   "name": "Universiti Kebangsaan Malaysia Kampus Kuala Lumpur (Zon Cheras)",
+   "kind": "university",
+   "lat": 3.099613,
+   "lon": 101.725967,
+   "aliases": [
+    "Universiti Kebangsaan Malaysia Kuala Lumpur (Cheras Zone) Campus"
+   ],
+   "src": "osm:n9702462709"
+  },
+  {
+   "name": "Pusat Pakar UKM",
+   "kind": "hospital",
+   "lat": 3.099051,
+   "lon": 101.726125,
+   "aliases": [],
+   "src": "osm:n9702462710"
+  },
+  {
+   "name": "Historical Museum of Traditional Chinese Medicine in Malaysia",
+   "kind": "attraction",
+   "lat": 3.143301,
+   "lon": 101.70001,
+   "aliases": [],
+   "src": "osm:n9839016996"
+  },
+  {
+   "name": "Petrosains",
+   "kind": "attraction",
+   "lat": 3.157528,
+   "lon": 101.71187,
+   "aliases": [
+    "Petrosains, The Discovery Centre"
+   ],
+   "src": "osm:n10035485588"
+  },
+  {
+   "name": "Koridor Sejarah",
+   "kind": "attraction",
+   "lat": 3.08659,
+   "lon": 101.620853,
+   "aliases": [],
+   "src": "osm:n10598224432"
+  },
+  {
+   "name": "Muzium dan Galeri Seni Bank Negara Malaysia",
+   "kind": "attraction",
+   "lat": 3.157379,
+   "lon": 101.690715,
+   "aliases": [
+    "Bank Negara Malaysia Museum and Art Gallery"
+   ],
+   "src": "osm:n10682643094"
+  },
+  {
+   "name": "Lot 1-39 & 1-40, Ground Floor, Roller Light (Indoor Roller Skating Rink)",
+   "kind": "attraction",
+   "lat": 3.198969,
+   "lon": 101.742596,
+   "aliases": [],
+   "src": "osm:n10961369805"
+  },
+  {
+   "name": "Muzium Tekstil Negara",
+   "kind": "attraction",
+   "lat": 3.146545,
+   "lon": 101.693941,
+   "aliases": [
+    "National Textile Museum"
+   ],
+   "src": "osm:n11261866685"
+  },
+  {
+   "name": "Muzium Kraf Kuala Lumpur",
+   "kind": "attraction",
+   "lat": 3.148926,
+   "lon": 101.718712,
+   "aliases": [
+    "Craft Museum"
+   ],
+   "src": "osm:n11292514141"
+  },
+  {
+   "name": "Ur-Mu Tun HS Lee",
+   "kind": "attraction",
+   "lat": 3.144704,
+   "lon": 101.69651,
+   "aliases": [],
+   "src": "osm:n11596077608"
+  },
+  {
+   "name": "MiniNature Malaysia",
+   "kind": "attraction",
+   "lat": 3.144039,
+   "lon": 101.711037,
+   "aliases": [],
+   "src": "osm:n11694943469"
+  },
+  {
+   "name": "Hospital Ortopedik ALTY",
+   "kind": "hospital",
+   "lat": 3.159919,
+   "lon": 101.722683,
+   "aliases": [
+    "ALTY Orthopaedic Hospital",
+    "HSC Healthcare"
+   ],
+   "src": "osm:n11759497837"
+  },
+  {
+   "name": "Muzium Bioperubatan",
+   "kind": "attraction",
+   "lat": 3.168342,
+   "lon": 101.698808,
+   "aliases": [],
+   "src": "osm:n11766259873"
+  },
+  {
+   "name": "Kuala Lumpur Tower",
+   "kind": "attraction",
+   "lat": 3.152664,
+   "lon": 101.703578,
+   "aliases": [
+    "Menara Kuala Lumpur"
+   ],
+   "src": "osm:n11832151817"
+  },
+  {
+   "name": "Sudut Pidato",
+   "kind": "attraction",
+   "lat": 3.120604,
+   "lon": 101.656088,
+   "aliases": [
+    "Speaker's Corner"
+   ],
+   "src": "osm:n12001002231"
+  },
+  {
+   "name": "Unit Psikologi Kaunseling",
+   "kind": "hospital",
+   "lat": 3.169726,
+   "lon": 101.704485,
+   "aliases": [],
+   "src": "osm:n12181307138"
+  },
+  {
+   "name": "Saito University College",
+   "kind": "university",
+   "lat": 3.115377,
+   "lon": 101.72896,
+   "aliases": [],
+   "src": "osm:n12273146668"
+  },
+  {
+   "name": "Fakulti Sains Kesihatan",
+   "kind": "university",
+   "lat": 3.16829,
+   "lon": 101.700907,
+   "aliases": [],
+   "src": "osm:n12401316738"
+  },
+  {
+   "name": "Fakulti Farmasi",
+   "kind": "hospital",
+   "lat": 3.168419,
+   "lon": 101.701028,
+   "aliases": [],
+   "src": "osm:n12401316752"
+  },
+  {
+   "name": "Unit Orthopedik",
+   "kind": "hospital",
+   "lat": 3.168632,
+   "lon": 101.702531,
+   "aliases": [
+    "Jabatan Sajian Diatetik"
+   ],
+   "src": "osm:n12401316767"
+  },
+  {
+   "name": "Klinik Perkeso",
+   "kind": "hospital",
+   "lat": 3.16826,
+   "lon": 101.702679,
+   "aliases": [
+    "Jabatan Sajian Diatetik"
+   ],
+   "src": "osm:n12401316776"
+  },
+  {
+   "name": "Unit Kawalan Infeksi",
+   "kind": "hospital",
+   "lat": 3.171254,
+   "lon": 101.702511,
+   "aliases": [
+    "Jabatan Sajian Diatetik"
+   ],
+   "src": "osm:n12401316779"
+  },
+  {
+   "name": "Fakulti Farmasi",
+   "kind": "university",
+   "lat": 3.170617,
+   "lon": 101.7005,
+   "aliases": [],
+   "src": "osm:n12424847169"
+  },
+  {
+   "name": "Immersify Kuala Lumpur",
+   "kind": "attraction",
+   "lat": 3.139924,
+   "lon": 101.70898,
+   "aliases": [],
+   "src": "osm:n12469300177"
+  },
+  {
+   "name": "The Tree of Hope",
+   "kind": "attraction",
+   "lat": 3.105393,
+   "lon": 101.677848,
+   "aliases": [],
+   "src": "osm:n12483500601"
+  },
+  {
+   "name": "Pioneers Of Kuala Lumpur Museum",
+   "kind": "attraction",
+   "lat": 3.145619,
+   "lon": 101.696552,
+   "aliases": [
+    "Sin Sze Si Ya Temple Pioneers of Kuala Lumpur Museum"
+   ],
+   "src": "osm:n12540592418"
+  },
+  {
+   "name": "Muzium Tekstil Merdeka",
+   "kind": "attraction",
+   "lat": 3.13931,
+   "lon": 101.69956,
+   "aliases": [
+    "Merdeka Textile Museum"
+   ],
+   "src": "osm:n12550456045"
+  },
+  {
+   "name": "UNIMAS Kuala Lumpur Learning Centre",
+   "kind": "university",
+   "lat": 3.077236,
+   "lon": 101.58991,
+   "aliases": [],
+   "src": "osm:n13028302081"
+  },
+  {
+   "name": "Central Dermatology Specialist Clinic",
+   "kind": "hospital",
+   "lat": 3.109725,
+   "lon": 101.66534,
+   "aliases": [],
+   "src": "osm:n13088688113"
+  },
+  {
+   "name": "Infinite Dental Clinic Ara Damansara",
+   "kind": "hospital",
+   "lat": 3.120731,
+   "lon": 101.589611,
+   "aliases": [],
+   "src": "osm:n13123198141"
+  },
+  {
+   "name": "BP Healthcare",
+   "kind": "hospital",
+   "lat": 3.158976,
+   "lon": 101.698158,
+   "aliases": [],
+   "src": "osm:n13247609202"
+  },
+  {
+   "name": "Muzium RTM",
+   "kind": "attraction",
+   "lat": 3.112864,
+   "lon": 101.670705,
+   "aliases": [
+    "RTM Museum"
+   ],
+   "src": "osm:n13302972993"
+  },
+  {
+   "name": "Godzilla x Kong Mural",
+   "kind": "attraction",
+   "lat": 3.144501,
+   "lon": 101.69584,
+   "aliases": [],
+   "src": "osm:n13394723207"
+  },
+  {
+   "name": "The Nanyang Volunteer Drivers & Mechanics Memorial",
+   "kind": "attraction",
+   "lat": 3.123876,
+   "lon": 101.69788,
+   "aliases": [
+    "吉隆坡广东义山马来亚南侨机工纪念馆"
+   ],
+   "src": "osm:n13419360499"
+  },
+  {
+   "name": "Chan Lok Hung Commemorative Hall",
+   "kind": "attraction",
+   "lat": 3.197529,
+   "lon": 101.720192,
+   "aliases": [],
+   "src": "osm:n13428966985"
+  },
+  {
+   "name": "Faculty of Art and Social Science",
+   "kind": "university",
+   "lat": 3.064667,
+   "lon": 101.604645,
+   "aliases": [],
+   "src": "osm:n13461845336"
+  },
+  {
+   "name": "Galeri Seri Negara",
+   "kind": "attraction",
+   "lat": 3.141796,
+   "lon": 101.681963,
+   "aliases": [
+    "Seri Negara Gallery"
+   ],
+   "src": "osm:n13527820228"
+  },
+  {
+   "name": "Bangunan Sultan Abdul Samad",
+   "kind": "attraction",
+   "lat": 3.148626,
+   "lon": 101.69445,
+   "aliases": [
+    "Sultan Abdul Samad Building"
+   ],
+   "src": "osm:n13527849283"
+  },
+  {
+   "name": "Galeria Sri Perdana",
+   "kind": "attraction",
+   "lat": 3.144404,
+   "lon": 101.674183,
+   "aliases": [],
+   "src": "osm:n13598068743"
+  },
+  {
+   "name": "马来西亚陈嘉庚纪念馆",
+   "kind": "attraction",
+   "lat": 3.139165,
+   "lon": 101.697974,
+   "aliases": [],
+   "src": "osm:n13689085164"
+  },
+  {
+   "name": "吉隆坡广东义山历史文物馆",
+   "kind": "attraction",
+   "lat": 3.129941,
+   "lon": 101.705158,
+   "aliases": [],
+   "src": "osm:n13707104519"
+  },
+  {
+   "name": "功德园",
+   "kind": "attraction",
+   "lat": 3.129485,
+   "lon": 101.70519,
+   "aliases": [],
+   "src": "osm:n13707104520"
+  },
+  {
+   "name": "Dataran Merdeka",
+   "kind": "attraction",
+   "lat": 3.148639,
+   "lon": 101.693648,
+   "aliases": [],
+   "src": "osm:w23069513"
+  },
+  {
+   "name": "Muzium Telekom",
+   "kind": "attraction",
+   "lat": 3.149046,
+   "lon": 101.699278,
+   "aliases": [
+    "Telekom Museum",
+    "Muzium Telekomunikasi Negara"
+   ],
+   "src": "osm:w23766164"
+  },
+  {
+   "name": "Jalan Hang Kasturi",
+   "kind": "attraction",
+   "lat": 3.145361,
+   "lon": 101.695802,
+   "aliases": [],
+   "src": "osm:w23768608"
+  },
+  {
+   "name": "KL City Walk",
+   "kind": "attraction",
+   "lat": 3.154115,
+   "lon": 101.710334,
+   "aliases": [],
+   "src": "osm:w24520993"
+  },
+  {
+   "name": "Sin Sze Si Ya Temple",
+   "kind": "attraction",
+   "lat": 3.145652,
+   "lon": 101.696389,
+   "aliases": [],
+   "src": "osm:w24577285"
+  },
+  {
+   "name": "Hospital Tung Shin",
+   "kind": "hospital",
+   "lat": 3.146236,
+   "lon": 101.704125,
+   "aliases": [
+    "Tung Shin Hospital"
+   ],
+   "src": "osm:w24581947"
+  },
+  {
+   "name": "Hospital Bersalin Cina",
+   "kind": "hospital",
+   "lat": 3.145585,
+   "lon": 101.705067,
+   "aliases": [
+    "Chinese Maternity Hospital"
+   ],
+   "src": "osm:w24581950"
+  },
+  {
+   "name": "Hospital Pantai Cheras",
+   "kind": "hospital",
+   "lat": 3.102658,
+   "lon": 101.740873,
+   "aliases": [
+    "Pantai Hospital Cheras"
+   ],
+   "src": "osm:w28287738"
+  },
+  {
+   "name": "Taman Eko Rimba Kuala Lumpur",
+   "kind": "attraction",
+   "lat": 3.152942,
+   "lon": 101.70264,
+   "aliases": [
+    "KL Forest Eco-Park",
+    "Hutan Simpan Bukit Nanas"
+   ],
+   "src": "osm:w28287741"
+  },
+  {
+   "name": "Management and Science University",
+   "kind": "university",
+   "lat": 3.078115,
+   "lon": 101.552796,
+   "aliases": [],
+   "src": "osm:w35153134"
+  },
+  {
+   "name": "Sunway Lagoon",
+   "kind": "attraction",
+   "lat": 3.069637,
+   "lon": 101.606775,
+   "aliases": [],
+   "src": "osm:w133076253"
+  },
+  {
+   "name": "Hospital Mata Nasional Tun Hussein Onn",
+   "kind": "hospital",
+   "lat": 3.106147,
+   "lon": 101.639976,
+   "aliases": [
+    "Tun Hussein Onn National Eye Hospital"
+   ],
+   "src": "osm:w142494876"
+  },
+  {
+   "name": "Hospital Canselor Tuanku Muhriz UKM",
+   "kind": "hospital",
+   "lat": 3.098424,
+   "lon": 101.725692,
+   "aliases": [],
+   "src": "osm:w149160360"
+  },
+  {
+   "name": "Menara OUM",
+   "kind": "university",
+   "lat": 3.100033,
+   "lon": 101.592426,
+   "aliases": [],
+   "src": "osm:w153787487"
+  },
+  {
+   "name": "Subang Jaya Medical Centre",
+   "kind": "hospital",
+   "lat": 3.079086,
+   "lon": 101.593885,
+   "aliases": [],
+   "src": "osm:w154636427"
+  },
+  {
+   "name": "Pusat Sains Negara",
+   "kind": "attraction",
+   "lat": 3.149493,
+   "lon": 101.64485,
+   "aliases": [
+    "National Science Centre"
+   ],
+   "src": "osm:w158527518"
+  },
+  {
+   "name": "ReGen Rehab Hospital",
+   "kind": "hospital",
+   "lat": 3.115379,
+   "lon": 101.640364,
+   "aliases": [],
+   "src": "osm:w161075117"
+  },
+  {
+   "name": "Muzium Diraja",
+   "kind": "attraction",
+   "lat": 3.132544,
+   "lon": 101.695889,
+   "aliases": [
+    "Royal Museum",
+    "Old Istana Negara"
+   ],
+   "src": "osm:w169403450"
+  },
+  {
+   "name": "KMI Taman Desa Medical Centre",
+   "kind": "hospital",
+   "lat": 3.096075,
+   "lon": 101.677855,
+   "aliases": [],
+   "src": "osm:w180134061"
+  },
+  {
+   "name": "The Waterfront @ Parkcity",
+   "kind": "mall",
+   "lat": 3.187103,
+   "lon": 101.62791,
+   "aliases": [],
+   "src": "osm:w182384793"
+  },
+  {
+   "name": "VSquare @ PJ City Centre",
+   "kind": "mall",
+   "lat": 3.10697,
+   "lon": 101.640157,
+   "aliases": [],
+   "src": "osm:w198133680"
+  },
+  {
+   "name": "Taylor's University Lakeside Campus",
+   "kind": "university",
+   "lat": 3.063222,
+   "lon": 101.617031,
+   "aliases": [],
+   "src": "osm:w210350320"
+  },
+  {
+   "name": "Sunway Medical Centre",
+   "kind": "hospital",
+   "lat": 3.066375,
+   "lon": 101.608533,
+   "aliases": [],
+   "src": "osm:w210983292"
+  },
+  {
+   "name": "Monash University Malaysia",
+   "kind": "university",
+   "lat": 3.063902,
+   "lon": 101.600567,
+   "aliases": [],
+   "src": "osm:w210994247"
+  },
+  {
+   "name": "Sunway Campus",
+   "kind": "university",
+   "lat": 3.06757,
+   "lon": 101.604222,
+   "aliases": [],
+   "src": "osm:w266491457"
+  },
+  {
+   "name": "Menara Berkembar Petronas",
+   "kind": "attraction",
+   "lat": 3.15797,
+   "lon": 101.711761,
+   "aliases": [
+    "Petronas Towers",
+    "Petronas Twin Towers"
+   ],
+   "src": "osm:w279944536"
+  },
+  {
+   "name": "Pusat Perubatan ParkCity",
+   "kind": "hospital",
+   "lat": 3.189093,
+   "lon": 101.638431,
+   "aliases": [
+    "ParkCity Medical Centre"
+   ],
+   "src": "osm:w310914219"
+  },
+  {
+   "name": "Thomson Hospital Kota Damansara",
+   "kind": "hospital",
+   "lat": 3.148879,
+   "lon": 101.578496,
+   "aliases": [],
+   "src": "osm:w314969034"
+  },
+  {
+   "name": "Bukit Bintang City Centre",
+   "kind": "mall",
+   "lat": 3.140299,
+   "lon": 101.707889,
+   "aliases": [],
+   "src": "osm:w318470210"
+  },
+  {
+   "name": "Muzium Negara",
+   "kind": "attraction",
+   "lat": 3.137709,
+   "lon": 101.687381,
+   "aliases": [
+    "National Museum"
+   ],
+   "src": "osm:w323394984"
+  },
+  {
+   "name": "Prince Court Medical Centre",
+   "kind": "hospital",
+   "lat": 3.149147,
+   "lon": 101.721305,
+   "aliases": [],
+   "src": "osm:w324185283"
+  },
+  {
+   "name": "J14 - Muzium Zoologi Institut Sains Biologi",
+   "kind": "attraction",
+   "lat": 3.123768,
+   "lon": 101.6547,
+   "aliases": [
+    "J14 - Zoology Museum",
+    "J14 - Block F (ISB)"
+   ],
+   "src": "osm:w358003725"
+  },
+  {
+   "name": "Muzium Seni Asia",
+   "kind": "attraction",
+   "lat": 3.118197,
+   "lon": 101.653175,
+   "aliases": [
+    "Museum of Asian Art"
+   ],
+   "src": "osm:w358004197"
+  },
+  {
+   "name": "Universiti Pertahanan Nasional Malaysia",
+   "kind": "university",
+   "lat": 3.048343,
+   "lon": 101.721502,
+   "aliases": [
+    "National Defence University of Malaysia"
+   ],
+   "src": "osm:w371683008"
+  },
+  {
+   "name": "Rumah Penghulu Abu Seman",
+   "kind": "attraction",
+   "lat": 3.150273,
+   "lon": 101.716463,
+   "aliases": [
+    "The Penghulu Abu Seman House"
+   ],
+   "src": "osm:w375635986"
+  },
+  {
+   "name": "Istana 1",
+   "kind": "attraction",
+   "lat": 3.137695,
+   "lon": 101.688087,
+   "aliases": [],
+   "src": "osm:w386523813"
+  },
+  {
+   "name": "Muzium Etnologi Dunia Melayu",
+   "kind": "attraction",
+   "lat": 3.137683,
+   "lon": 101.688437,
+   "aliases": [
+    "Malay World Gallery"
+   ],
+   "src": "osm:w386523816"
+  },
+  {
+   "name": "Memorial Tun P. Ramlee",
+   "kind": "attraction",
+   "lat": 3.194855,
+   "lon": 101.708133,
+   "aliases": [],
+   "src": "osm:w391561809"
+  },
+  {
+   "name": "Sekolah Menengah Kebangsaan Bandar Utama Damansara (3)",
+   "kind": "university",
+   "lat": 3.139235,
+   "lon": 101.607646,
+   "aliases": [],
+   "src": "osm:w405821339"
+  },
+  {
+   "name": "Neo Damansara",
+   "kind": "mall",
+   "lat": 3.164464,
+   "lon": 101.612994,
+   "aliases": [],
+   "src": "osm:w406793585"
+  },
+  {
+   "name": "Sekolah Jenis Kebangsaan (Tamil) Ladang Effingham",
+   "kind": "university",
+   "lat": 3.132681,
+   "lon": 101.603985,
+   "aliases": [],
+   "src": "osm:w430671545"
+  },
+  {
+   "name": "Jalan Petaling",
+   "kind": "attraction",
+   "lat": 3.143867,
+   "lon": 101.697622,
+   "aliases": [
+    "Petaling Street",
+    "Chinatown"
+   ],
+   "src": "osm:w446256442"
+  },
+  {
+   "name": "Flipout Trampouline Park",
+   "kind": "attraction",
+   "lat": 3.164043,
+   "lon": 101.572465,
+   "aliases": [],
+   "src": "osm:w447226883"
+  },
+  {
+   "name": "Jalan Alor",
+   "kind": "attraction",
+   "lat": 3.145693,
+   "lon": 101.708667,
+   "aliases": [
+    "Jalan Alor - Night Market"
+   ],
+   "src": "osm:w471992046"
+  },
+  {
+   "name": "Bangunan Zhongshan",
+   "kind": "attraction",
+   "lat": 3.137895,
+   "lon": 101.697141,
+   "aliases": [
+    "Zhongshan Building"
+   ],
+   "src": "osm:w480033934"
+  },
+  {
+   "name": "Masjid Jamek Kuala Lumpur",
+   "kind": "attraction",
+   "lat": 3.148837,
+   "lon": 101.695799,
+   "aliases": [
+    "Jamek Mosque",
+    "Masjid Jamek Sultan Abdul Samad"
+   ],
+   "src": "osm:w480717734"
+  },
+  {
+   "name": "Queen Victoria Fountain",
+   "kind": "attraction",
+   "lat": 3.147667,
+   "lon": 101.693825,
+   "aliases": [
+    "Cop’s Fountain"
+   ],
+   "src": "osm:w484263462"
+  },
+  {
+   "name": "Pantai Hospital",
+   "kind": "hospital",
+   "lat": 3.119622,
+   "lon": 101.666606,
+   "aliases": [],
+   "src": "osm:w498082299"
+  },
+  {
+   "name": "TREC KL",
+   "kind": "mall",
+   "lat": 3.140516,
+   "lon": 101.721382,
+   "aliases": [],
+   "src": "osm:w511238204"
+  },
+  {
+   "name": "UOW Malaysia Glenmarie Campus",
+   "kind": "university",
+   "lat": 3.092343,
+   "lon": 101.559006,
+   "aliases": [],
+   "src": "osm:w532644037"
+  },
+  {
+   "name": "Jam Detik",
+   "kind": "attraction",
+   "lat": 3.150747,
+   "lon": 101.694344,
+   "aliases": [
+    "Countdown Clock"
+   ],
+   "src": "osm:w537381109"
+  },
+  {
+   "name": "KPJ Tawakkal KL Specialist Hospital",
+   "kind": "hospital",
+   "lat": 3.177272,
+   "lon": 101.69865,
+   "aliases": [
+    "KPJ Tawakkal Specialist Hospital"
+   ],
+   "src": "osm:w555039163"
+  },
+  {
+   "name": "SEGI University Kota Damansara Campus",
+   "kind": "university",
+   "lat": 3.149005,
+   "lon": 101.577271,
+   "aliases": [],
+   "src": "osm:w570476912"
+  },
+  {
+   "name": "Glutton Street Market",
+   "kind": "attraction",
+   "lat": 3.135325,
+   "lon": 101.713268,
+   "aliases": [
+    "Pudu Wai Sek Gai"
+   ],
+   "src": "osm:w572720082"
+  },
+  {
+   "name": "International University of Malaya-Wales",
+   "kind": "university",
+   "lat": 3.16007,
+   "lon": 101.691315,
+   "aliases": [
+    "Open University Malaysia"
+   ],
+   "src": "osm:w619901315"
+  },
+  {
+   "name": "MSU Medical Centre",
+   "kind": "hospital",
+   "lat": 3.076747,
+   "lon": 101.553089,
+   "aliases": [],
+   "src": "osm:w628482834"
+  },
+  {
+   "name": "Muzium Kesenian Islam Malaysia",
+   "kind": "attraction",
+   "lat": 3.141452,
+   "lon": 101.689752,
+   "aliases": [
+    "Islamic Arts Museum Malaysia"
+   ],
+   "src": "osm:w659878360"
+  },
+  {
+   "name": "Asia E University",
+   "kind": "university",
+   "lat": 3.076702,
+   "lon": 101.589728,
+   "aliases": [],
+   "src": "osm:w671214093"
+  },
+  {
+   "name": "Hospital Rehabilitasi Cheras",
+   "kind": "hospital",
+   "lat": 3.105224,
+   "lon": 101.728407,
+   "aliases": [
+    "蕉藾复建医院"
+   ],
+   "src": "osm:w699601710"
+  },
+  {
+   "name": "Pintasan Saloma",
+   "kind": "attraction",
+   "lat": 3.161011,
+   "lon": 101.708227,
+   "aliases": [
+    "Saloma Link"
+   ],
+   "src": "osm:w765200301"
+  },
+  {
+   "name": "Taman Rusa",
+   "kind": "attraction",
+   "lat": 3.143436,
+   "lon": 101.686271,
+   "aliases": [
+    "Deer Park"
+   ],
+   "src": "osm:w776280273"
+  },
+  {
+   "name": "Taman Orkid",
+   "kind": "attraction",
+   "lat": 3.143961,
+   "lon": 101.687595,
+   "aliases": [
+    "Orchid Park"
+   ],
+   "src": "osm:w776280279"
+  },
+  {
+   "name": "Taman Bunga Raya",
+   "kind": "attraction",
+   "lat": 3.145335,
+   "lon": 101.686249,
+   "aliases": [
+    "Hibiscus Park"
+   ],
+   "src": "osm:w776280280"
+  },
+  {
+   "name": "Kwai Chai Hong",
+   "kind": "attraction",
+   "lat": 3.1416,
+   "lon": 101.697675,
+   "aliases": [],
+   "src": "osm:w801320516"
+  },
+  {
+   "name": "Taman Rama Rama Kuala Lumpur",
+   "kind": "attraction",
+   "lat": 3.145514,
+   "lon": 101.688759,
+   "aliases": [
+    "Kuala Lumpur Butterfly Park",
+    "KL Butterfly Park"
+   ],
+   "src": "osm:w804684605"
+  },
+  {
+   "name": "Institut Pemikiran dan Tamadun Islam Antarabangsa",
+   "kind": "university",
+   "lat": 3.166296,
+   "lon": 101.674239,
+   "aliases": [
+    "International Institute of Islamic Thought and Civilization",
+    "IIUM Centre for Strategic Continuing Education & Training"
+   ],
+   "src": "osm:w813602190"
+  },
+  {
+   "name": "Universiti Sunway",
+   "kind": "university",
+   "lat": 3.067281,
+   "lon": 101.603859,
+   "aliases": [
+    "Sunway University"
+   ],
+   "src": "osm:w822267073"
+  },
+  {
+   "name": "Hospital Pakar KPJ Damansara 2",
+   "kind": "hospital",
+   "lat": 3.171041,
+   "lon": 101.618375,
+   "aliases": [
+    "KPJ Damansara Specialist Hospital 2"
+   ],
+   "src": "osm:w866532532"
+  },
+  {
+   "name": "Universiti Antarabangsa UNITAR",
+   "kind": "university",
+   "lat": 3.099938,
+   "lon": 101.600107,
+   "aliases": [
+    "UNITAR International University"
+   ],
+   "src": "osm:w897793207"
+  },
+  {
+   "name": "Gleneagles Kuala Lumpur",
+   "kind": "hospital",
+   "lat": 3.161861,
+   "lon": 101.739646,
+   "aliases": [],
+   "src": "osm:w914977615"
+  },
+  {
+   "name": "Institut Jantung Negara",
+   "kind": "hospital",
+   "lat": 3.170294,
+   "lon": 101.709203,
+   "aliases": [
+    "National Heart Institute"
+   ],
+   "src": "osm:w919064703"
+  },
+  {
+   "name": "Asia Pacific University of Technology & Innovation",
+   "kind": "university",
+   "lat": 3.055944,
+   "lon": 101.699748,
+   "aliases": [],
+   "src": "osm:w944352525"
+  },
+  {
+   "name": "IMU University",
+   "kind": "university",
+   "lat": 3.059875,
+   "lon": 101.687147,
+   "aliases": [],
+   "src": "osm:w944352528"
+  },
+  {
+   "name": "Falkulti Sains Komputer & Teknologi Maklumat",
+   "kind": "university",
+   "lat": 3.128407,
+   "lon": 101.650494,
+   "aliases": [
+    "Faculty of Computer Science & Information Technology"
+   ],
+   "src": "osm:w992791286"
+  },
+  {
+   "name": "Fakulti Kejuruteraan",
+   "kind": "university",
+   "lat": 3.117474,
+   "lon": 101.655102,
+   "aliases": [
+    "Faculty of Engineering"
+   ],
+   "src": "osm:w992791287"
+  },
+  {
+   "name": "Fakulti Alam Bina",
+   "kind": "university",
+   "lat": 3.116326,
+   "lon": 101.655202,
+   "aliases": [
+    "Faculty of Built Environment"
+   ],
+   "src": "osm:w992791288"
+  },
+  {
+   "name": "UM Specialist Centre",
+   "kind": "hospital",
+   "lat": 3.116604,
+   "lon": 101.650745,
+   "aliases": [
+    "Pusat Pakar UM"
+   ],
+   "src": "osm:w995983164"
+  },
+  {
+   "name": "Fakulti Perniagaan & Ekonomi",
+   "kind": "university",
+   "lat": 3.118603,
+   "lon": 101.652755,
+   "aliases": [
+    "Faculty of Business & Economics"
+   ],
+   "src": "osm:w995983171"
+  },
+  {
+   "name": "Akademi Pengajian Islam",
+   "kind": "university",
+   "lat": 3.132887,
+   "lon": 101.657413,
+   "aliases": [
+    "Academy of Islamic Studies"
+   ],
+   "src": "osm:w996053340"
+  },
+  {
+   "name": "Fakulti Pergigian",
+   "kind": "university",
+   "lat": 3.111231,
+   "lon": 101.653193,
+   "aliases": [
+    "Faculty of Dentistry"
+   ],
+   "src": "osm:w996093253"
+  },
+  {
+   "name": "Institut Pendidikan Guru Kampus Bahasa Melayu",
+   "kind": "university",
+   "lat": 3.121946,
+   "lon": 101.662799,
+   "aliases": [],
+   "src": "osm:w1007727342"
+  },
+  {
+   "name": "Ambang Asuhan Jepun",
+   "kind": "university",
+   "lat": 3.122851,
+   "lon": 101.660143,
+   "aliases": [
+    "Gateway to Japan"
+   ],
+   "src": "osm:w1009954071"
+  },
+  {
+   "name": "Rumah Pokok Samali",
+   "kind": "attraction",
+   "lat": 3.119637,
+   "lon": 101.655532,
+   "aliases": [
+    "Samali Treehouse"
+   ],
+   "src": "osm:w1021001334"
+  },
+  {
+   "name": "Sunway Medical Centre Damansara",
+   "kind": "hospital",
+   "lat": 3.150176,
+   "lon": 101.596418,
+   "aliases": [
+    "Pusat Perubatan Sunway Damansara"
+   ],
+   "src": "osm:w1030583398"
+  },
+  {
+   "name": "Pusat Asasi Sains Universiti Malaya",
+   "kind": "university",
+   "lat": 3.122839,
+   "lon": 101.658874,
+   "aliases": [
+    "Centre For Foundation Studies In Science"
+   ],
+   "src": "osm:w1031937388"
+  },
+  {
+   "name": "Fakulti Bahasa & Linguistik",
+   "kind": "university",
+   "lat": 3.122429,
+   "lon": 101.65092,
+   "aliases": [
+    "Faculty of Languages & Linguistics"
+   ],
+   "src": "osm:w1031983519"
+  },
+  {
+   "name": "Universiti Utara Malaysia Kampus Kuala Lumpur",
+   "kind": "university",
+   "lat": 3.167555,
+   "lon": 101.700209,
+   "aliases": [
+    "Othman Yeop Abdullah Graduate School of Business (OYAGSB), Universiti Utara Malaysia"
+   ],
+   "src": "osm:w1034802177"
+  },
+  {
+   "name": "Hospital Pakar Kanak-Kanak Universiti Kebangsaan Malaysia",
+   "kind": "hospital",
+   "lat": 3.101597,
+   "lon": 101.726222,
+   "aliases": [],
+   "src": "osm:w1055930853"
+  },
+  {
+   "name": "UniKL Business School Keramat",
+   "kind": "university",
+   "lat": 3.167069,
+   "lon": 101.720515,
+   "aliases": [],
+   "src": "osm:w1075937319"
+  },
+  {
+   "name": "Universiti Teknologi Malaysia Kuala Lumpur",
+   "kind": "university",
+   "lat": 3.173168,
+   "lon": 101.720889,
+   "aliases": [
+    "University of Technology Malaysia Kuala Lumpur",
+    "UTM Kuala Lumpur"
+   ],
+   "src": "osm:w1076507073"
+  },
+  {
+   "name": "Sri Taman Memorial Tun Abdul Razak",
+   "kind": "attraction",
+   "lat": 3.141964,
+   "lon": 101.686877,
+   "aliases": [],
+   "src": "osm:w1086403294"
+  },
+  {
+   "name": "Columbia Asia Bukit Jalil",
+   "kind": "hospital",
+   "lat": 3.058464,
+   "lon": 101.687599,
+   "aliases": [],
+   "src": "osm:w1111716120"
+  },
+  {
+   "name": "Universiti Kebangsaan Malaysia Kampus Fakulti Jalan Raja Muda Abd Aziz",
+   "kind": "university",
+   "lat": 3.169672,
+   "lon": 101.700444,
+   "aliases": [
+    "National University of Malaysia Faculty Jalan Raja Muda Abd Aziz Campus"
+   ],
+   "src": "osm:w1111957281"
+  },
+  {
+   "name": "Sunway Medical Centre Velocity",
+   "kind": "hospital",
+   "lat": 3.128248,
+   "lon": 101.721969,
+   "aliases": [],
+   "src": "osm:w1230135078"
+  },
+  {
+   "name": "Hospital Pakar Al-Islam",
+   "kind": "hospital",
+   "lat": 3.163491,
+   "lon": 101.70341,
+   "aliases": [
+    "Al-Islam Specialist Hospital"
+   ],
+   "src": "osm:w1240957522"
+  },
+  {
+   "name": "City University Malaysia",
+   "kind": "university",
+   "lat": 3.102643,
+   "lon": 101.63744,
+   "aliases": [],
+   "src": "osm:w1241630730"
+  },
+  {
+   "name": "Lincoln University College",
+   "kind": "university",
+   "lat": 3.104949,
+   "lon": 101.59845,
+   "aliases": [],
+   "src": "osm:w1249813338"
+  },
+  {
+   "name": "Ara Damansara Medical Centre",
+   "kind": "hospital",
+   "lat": 3.114564,
+   "lon": 101.564999,
+   "aliases": [],
+   "src": "osm:w1251234894"
+  },
+  {
+   "name": "Kompleks Arkib Perdana Menteri Dan Arkib Negarawan",
+   "kind": "attraction",
+   "lat": 3.15613,
+   "lon": 101.690967,
+   "aliases": [
+    "Prime Ministers’ Archive Complex and Statesmen Archive"
+   ],
+   "src": "osm:w1266999282"
+  },
+  {
+   "name": "Pusrawi",
+   "kind": "hospital",
+   "lat": 3.171391,
+   "lon": 101.710121,
+   "aliases": [],
+   "src": "osm:w1365552411"
+  },
+  {
+   "name": "Blue Corridor",
+   "kind": "attraction",
+   "lat": 3.148518,
+   "lon": 101.695454,
+   "aliases": [
+    "Koridor Biru"
+   ],
+   "src": "osm:w1427557823"
+  },
+  {
+   "name": "KPJ Sentosa Specialist Hospital",
+   "kind": "hospital",
+   "lat": 3.170758,
+   "lon": 101.697329,
+   "aliases": [],
+   "src": "osm:w1560432691"
+  },
+  {
+   "name": "MRT Phileo Damansara",
+   "kind": "landmark",
+   "lat": 3.128419,
+   "lon": 101.642747,
+   "aliases": [],
+   "src": "gtfs:stop:12000750"
+  },
+  {
+   "name": "Perpustakaan UM",
+   "kind": "landmark",
+   "lat": 3.12112,
+   "lon": 101.65358,
+   "aliases": [
+    "Perpustakaan Universiti Malaya"
+   ],
+   "src": "gtfs:stop:12000797"
+  },
+  {
+   "name": "MAHSA University",
+   "kind": "landmark",
+   "lat": 3.117022,
+   "lon": 101.649783,
+   "aliases": [],
+   "src": "gtfs:stop:12000772"
+  },
+  {
+   "name": "Pusat Sukan UM",
+   "kind": "landmark",
+   "lat": 3.129382,
+   "lon": 101.660166,
+   "aliases": [],
+   "src": "gtfs:stop:12000800"
+  },
+  {
+   "name": "Sunsuria Forum Mall",
+   "kind": "mall",
+   "lat": 3.106073,
+   "lon": 101.466754,
+   "aliases": [],
+   "src": "osm:curated"
+  },
+  {
+   "name": "Suria KLCC",
+   "kind": "mall",
+   "lat": 3.157376,
+   "lon": 101.712205,
+   "aliases": [
+    "KLCC Mall"
+   ],
+   "src": "osm:curated"
+  },
+  {
+   "name": "Sungei Wang Plaza",
+   "kind": "mall",
+   "lat": 3.14471,
+   "lon": 101.710964,
+   "aliases": [
+    "Sungei Wang"
+   ],
+   "src": "osm:curated"
+  },
+  {
+   "name": "Pavilion Kuala Lumpur",
+   "kind": "mall",
+   "lat": 3.149116,
+   "lon": 101.713519,
+   "aliases": [
+    "Pavilion KL",
+    "Pavilion"
+   ],
+   "src": "osm:curated"
+  },
+  {
+   "name": "Sunway Pyramid",
+   "kind": "mall",
+   "lat": 3.072508,
+   "lon": 101.607079,
+   "aliases": [
+    "Pyramid"
+   ],
+   "src": "osm:curated"
+  },
+  {
+   "name": "Lot 10",
+   "kind": "mall",
+   "lat": 3.146371,
+   "lon": 101.711982,
+   "aliases": [
+    "Lot Ten"
+   ],
+   "src": "osm:curated"
+  },
+  {
+   "name": "Pavilion Elite",
+   "kind": "mall",
+   "lat": 3.14859,
+   "lon": 101.712513,
+   "aliases": [],
+   "src": "osm:curated"
+  },
+  {
+   "name": "Berjaya Times Square",
+   "kind": "mall",
+   "lat": 3.142489,
+   "lon": 101.710352,
+   "aliases": [
+    "Times Square",
+    "BTS Mall"
+   ],
+   "src": "osm:curated"
+  },
+  {
+   "name": "Suria Jaya",
+   "kind": "mall",
+   "lat": 3.054581,
+   "lon": 101.491276,
+   "aliases": [],
+   "src": "osm:curated"
+  },
+  {
+   "name": "Mid Valley Megamall",
+   "kind": "mall",
+   "lat": 3.117656,
+   "lon": 101.677294,
+   "aliases": [
+    "Midvalley",
+    "Mid Valley"
+   ],
+   "src": "osm:curated"
+  },
+  {
+   "name": "Pavilion Bukit Jalil",
+   "kind": "mall",
+   "lat": 3.051038,
+   "lon": 101.671188,
+   "aliases": [],
+   "src": "osm:curated"
+  },
+  {
+   "name": "Pavilion Damansara Heights",
+   "kind": "mall",
+   "lat": 3.145992,
+   "lon": 101.662761,
+   "aliases": [
+    "Pavilion Damansara"
+   ],
+   "src": "osm:curated"
+  },
+  {
+   "name": "1 Utama Shopping Centre",
+   "kind": "mall",
+   "lat": 3.14831,
+   "lon": 101.616313,
+   "aliases": [
+    "One Utama",
+    "1U"
+   ],
+   "src": "osm:curated"
+  },
+  {
+   "name": "The Curve",
+   "kind": "mall",
+   "lat": 3.157781,
+   "lon": 101.611588,
+   "aliases": [
+    "Curve NX area"
+   ],
+   "src": "osm:curated"
+  }
+ ]
+}

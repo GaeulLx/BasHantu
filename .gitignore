@@ -17,9 +17,11 @@ node_modules/
 .dev.vars
 
 # Data / snapshots (large, regenerable)
-# data/fares.json is app data and IS tracked; ignore the rest of data/
+# data/fares.json and data/places.json are app data and ARE tracked;
+# ignore the rest of data/
 data/*
 !data/fares.json
+!data/places.json
 *.zip
 snapshots/
 data-backup-*.sql
