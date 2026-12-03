@@ -134,14 +134,25 @@ for (const [name, d] of Object.entries(scenarios)) {
   }
   if (d.itineraries?.length) {
     has(/seq-line/); has(/T7890/); has(/T7880/);
-    // verified corridor transfer is same-stop (0 min) — no walk chip there
+    // flatMap interleave: access walk first, both bus codes, egress walk
+    // last; same-stop transfer (0 min) contributes no walk chip
     const seqSeg = html.slice(html.indexOf("seq-line"), html.indexOf("deps"));
-    has(/i-walk/.test(seqSeg) && /T7880/.test(seqSeg), true, "walk + both bus codes in sequence");
+    const walkChips = (seqSeg.match(/Walk \d+ min/g) || []).length;
+    assert.equal(walkChips, 2, `access + egress walks only, got ${walkChips}`);
+    assert.match(seqSeg, /aria-label="Walk \d+ min"/, "full mode text in aria-label");
+    assert.match(seqSeg, /aria-label="Bus T7890"/);
+    assert.match(seqSeg, /aria-label="Bus T7880"/);
+    assert.match(seqSeg, /role="listitem"/, "list semantics on items");
   }
   if (d.manual_sequence) {
     has(/seq-line/); has(/T789/); has(/T788/); has(/i-transfer/);
-    has(/\d+\s*min<\/span><\/span>.*i-shuttle|shuttle.*\d+\s*min/i, false,
-      "no invented shuttle minutes");
+    // untimed legs keep icon + full text label, never a number
+    assert.match(html, /aria-label="UM campus shuttle"/);
+    assert.match(html, /aria-label="Walk"/);
+    assert.match(html, /aria-label="Transfer"/);
+    const seqSeg = html.slice(html.indexOf("seq-line"), html.indexOf("mode-row"));
+    checks.push({ re: "no invented walk minutes on shuttle card",
+      ok: !/Walk \d+ min/.test(seqSeg), msg: "" });
   }
   if (d.error) has(/seq-line/, false, "error renders no sequence");
   // no-route card replaces the verdict block: hidden when no-route card
