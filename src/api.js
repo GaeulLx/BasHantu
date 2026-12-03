@@ -189,7 +189,11 @@ export async function handleT815(request, env) {
   ).first();
   const hasRecentData = lastOk && lastOk.t && nowSec - lastOk.t < 300;
 
-  const trips = nextTrips(cfg, nowSec, 5);
+  // Fetch more than needed: trips whose live bus has already passed KK10
+  // (a delayed running bus whose scheduled time was minutes ago) must be
+  // dropped from the rider's "next buses" list, so we over-fetch and
+  // filter after live lookup.
+  const trips = nextTrips(cfg, nowSec, 10);
   const detailed = [];
   for (const t of trips) {
     const found = await findVehicle(env.DB, t.trip_id, nowSec);
@@ -198,6 +202,11 @@ export async function handleT815(request, env) {
     const eta_kk10 = proj && !proj.passed_kk10 && proj.delay_sec
       ? t.sched_arrive_kk10 + proj.delay_sec
       : t.sched_arrive_kk10;
+    const passedKk10 = proj ? proj.passed_kk10 : false;
+    // A bus that already passed KK10 cannot be boarded; drop it from the
+    // next-buses list (the design says "if the live bus has already passed
+    // KK10, say so" — it appears in the list only if still boardable).
+    if (passedKk10) continue;
     detailed.push({
       trip_id: t.trip_id,
       sched_arrive_kk10: t.sched_arrive_kk10,
@@ -207,22 +216,35 @@ export async function handleT815(request, env) {
       eta_arrive_kk10_hm: fmtHM(eta_kk10),
       status,
       delay_min: proj ? Math.round(proj.delay_sec / 60) : null,
-      passed_kk10: proj ? proj.passed_kk10 : false,
+      passed_kk10: false,
       bus_near: proj ? proj.near_stop : null,
       bus_seen_age_sec: found ? found.age : null,
     });
+    if (detailed.length >= 5) break;
   }
 
-  // deadline parse
+  // deadline parse: a deadline earlier than now means the rider means
+  // next-day (e.g. "00:30" entered at 23:40) — treat as +24h.
   let deadlineSec = null;
   let deadlineValid = false;
+  const nowSecOfDay = secOfDayMYT(nowSec);
   if (deadlineStr && /^\d{1,2}:\d{2}$/.test(deadlineStr)) {
     const [h, m] = deadlineStr.split(":").map(Number);
     if (h < 24 && m < 60) {
       deadlineSec = h * 3600 + m * 60;
+      if (deadlineSec < nowSecOfDay - 600) deadlineSec += 86400;
       deadlineValid = true;
     }
   }
+
+  // timetable validity: calendar covers a fixed window; past it the
+  // "no trips" answer is about our data, not the operator's service.
+  const calEnd = cfg.calendar.reduce(
+    (mx, c) => (c.end_date > mx ? c.end_date : mx), "00000000"
+  );
+  const calEndHM = `${calEnd.slice(0, 4)}-${calEnd.slice(4, 6)}-${calEnd.slice(6, 8)}`;
+  const dateNow = malaysiaDateParts(nowSec).date;
+  const timetableExpired = dateNow > calEnd;
 
   // verdict: if any trip (Detected or Delayed) reaches Phileo by deadline -> Wait
   let verdict, reason;
@@ -245,8 +267,17 @@ export async function handleT815(request, env) {
         : best.sched_arrive_phileo
     )}, before your ${fmtHM(deadlineSec)} deadline.`;
   } else if (detailed.length === 0) {
-    verdict = "No more buses today";
-    reason = "The T815 timetable has no more trips reaching KK10 today.";
+    if (timetableExpired) {
+      verdict = "Timetable data expired";
+      reason = `Our T815 timetable only covers service through ${calEndHM}. The static GTFS needs a refresh before we can show trips — check back soon.`;
+    } else {
+      verdict = "No more buses today";
+      reason = "The T815 timetable has no more trips reaching KK10 today. The last departure is around 23:30.";
+    }
+  } else if (!hasRecentData) {
+    // recorder stale but trips exist: no confident verdict
+    verdict = "Live data unavailable — timetable only";
+    reason = `The recorder hasn't seen the feed in the last 5 minutes, so these are scheduled times without live confirmation. Next scheduled bus: ${detailed[0].sched_arrive_kk10_hm}.`;
   } else {
     const nextAny = detailed.find(
       (t) => t.status === "Detected" || t.status === "Delayed"
@@ -271,6 +302,7 @@ export async function handleT815(request, env) {
     now_ts: nowSec,
     deadline: deadlineStr ?? null,
     service_note: "T815 is a one-way loop; no direct alternative bus on this route",
+    timetable_valid_to: calEndHM,
     verdict,
     reason,
     trips: detailed,

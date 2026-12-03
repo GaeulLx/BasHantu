@@ -26,6 +26,23 @@ body {
   background-attachment: fixed;
   color: var(--text);
   min-height: 100vh;
+  /* outdoor readability: bump base size + contrast */
+  font-size: 16px;
+}
+/* small phones (360x640 class): tighten spacing, keep targets big */
+@media (max-width: 380px) {
+  body { padding: 14px 12px calc(84px + env(safe-area-inset-bottom)); }
+  .dashgrid { gap: 6px; }
+  .stat .n.big { font-size: 1.05rem; }
+  .farecard .price { font-size: 1.6rem; }
+  .verdict .v { font-size: 1.25rem; }
+}
+/* larger phones (390x844 class): a little more breathing room */
+@media (min-width: 381px) and (max-width: 430px) {
+  .trip { padding: 14px 16px; }
+}
+@media (prefers-contrast: more) {
+  .t-detail, .basis, .src, .t-eta { color: var(--text-dim); }
 }
 header { margin-bottom: 16px; }
 .brand { font-size: 1.3rem; font-weight: 800; letter-spacing: .2px; }
@@ -64,17 +81,18 @@ select { flex: none; width: auto; font-size: .8rem; padding: 8px 10px; border-ra
 button {
   font-family: inherit; cursor: pointer; border: none; border-radius: 12px;
   font-weight: 700; transition: transform .06s ease, opacity .15s;
+  min-height: 44px; /* touch target */
 }
 button:active { transform: scale(.97); }
 button.primary { background: var(--green); color: var(--navy-950); padding: 13px 22px; font-size: 1rem; }
 button.primary:disabled { background: var(--navy-700); color: var(--text-faint); }
 button.ghostb { background: transparent; color: var(--text-dim); border: 1px solid var(--line);
-                padding: 9px 14px; font-weight: 500; font-size: .85rem; }
-button.sm { padding: 9px 14px; font-size: .85rem; }
+                padding: 9px 14px; font-weight: 500; font-size: .85rem; min-height: 44px; }
+button.sm { padding: 9px 14px; font-size: .85rem; min-height: 44px; }
 button.danger { background: transparent; color: var(--red); border: 1px solid #5b2525;
-                padding: 11px 16px; width: 100%; }
+                padding: 11px 16px; width: 100%; min-height: 44px; }
 button.danger-outline { background: transparent; color: var(--red); border: 1px solid #5b2525;
-                        padding: 11px 16px; flex: 1; }
+                        padding: 11px 16px; flex: 1; min-height: 44px; }
 .hidden { display: none !important; }
 
 /* verdict */
@@ -141,7 +159,13 @@ button.danger-outline { background: transparent; color: var(--red); border: 1px 
 .exp .x { position: absolute; top: 10px; right: 12px; color: var(--text-faint);
           cursor: pointer; padding: 2px 6px; font-size: .8rem; }
 .exp .d { color: var(--text-faint); font-size: .68rem; margin-top: 4px; }
-.empty { color: var(--text-dim); font-size: .8rem; padding: 14px; text-align: center; }
+.empty { color: var(--text-dim); font-size: .85rem; padding: 16px; text-align: center;
+         background: var(--navy-800); border: 1px dashed var(--line); border-radius: 12px; }
+
+/* stale / no-fare states */
+.verdict.stale { border-color: var(--amber); }
+.farecard.nofare .price { color: var(--text-dim); }
+.ac-item { min-height: 44px; display: flex; align-items: center; }
 
 /* settings */
 .settingscard { padding: 16px; font-size: .82rem; color: var(--text-dim); line-height: 1.55; }

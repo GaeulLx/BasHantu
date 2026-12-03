@@ -91,25 +91,34 @@ async function planJourney(forceFrom, forceTo) {
     vEl.querySelector(".v").textContent = "Pick both stops";
     vEl.querySelector(".r").textContent = "Search and select your start and destination stops.";
     rEl.innerHTML = "";
+    sEl.classList.add("hidden");
     return;
   }
   go.disabled = true;
+  go.textContent = "…";
+  vEl.classList.remove("hidden");
+  vEl.className = "verdict info";
+  vEl.querySelector(".v").textContent = "Planning…";
+  vEl.querySelector(".r").textContent = "Checking timetables and live buses.";
+  rEl.innerHTML = "";
   sEl.classList.remove("hidden");
   sEl.textContent = "Planning…";
   try {
     const q = new URLSearchParams({ from, to });
     if (dl) q.set("deadline", dl);
     const r = await fetch("/api/plan?" + q);
-    const d = await r.json();
-    renderPlan(d, vEl, rEl, sEl);
+    if (!r.ok) {
+      let msg = `API error (${r.status})`;
+      try { const j = await r.json(); if (j.error) msg = j.error; } catch {}
+      renderPlan({ error: msg }, vEl, rEl, sEl);
+    } else {
+      renderPlan(await r.json(), vEl, rEl, sEl);
+    }
   } catch (e) {
-    vEl.classList.remove("hidden");
-    vEl.className = "verdict info";
-    vEl.querySelector(".v").textContent = "Could not reach the API";
-    vEl.querySelector(".r").textContent = e.message;
-    rEl.innerHTML = "";
+    renderPlan({ error: "Could not reach the API: " + e.message }, vEl, rEl, sEl);
   } finally {
     go.disabled = false;
+    go.textContent = "Plan";
   }
 }
 
@@ -151,6 +160,10 @@ function renderPlan(d, vEl, rEl, sEl) {
     ? `${d.total_candidates} direct routes found — showing the next ${d.routes.length}.`
     : "";
   sEl.classList.toggle("hidden", !sEl.textContent);
+  // no candidates: friendly empty state instead of blank list
+  if (!d.routes?.length && !d.error) {
+    rEl.innerHTML = `<div class="empty">No direct route found. Transfers are out of scope — try a stop pair on the same corridor.</div>`;
+  }
 }
 
 /* ---------- dialog ---------- */
@@ -183,18 +196,30 @@ function render(d) {
   const t = document.getElementById("trips");
   if (d.error) {
     v.classList.remove("hidden");
-    v.className = "verdict info err";
+    v.className = "verdict info";
+    v.querySelector(".v").classList.remove("err");
     v.querySelector(".v").textContent = d.error;
-    v.querySelector(".r").textContent = "";
+    v.querySelector(".r").textContent = "Tap Check to retry.";
     t.innerHTML = "";
+    document.getElementById("status").textContent = "";
     return;
   }
   const isWait = d.verdict === "Wait";
   const isGrab = d.verdict === "Consider Grab";
+  const isStale = d.verdict && d.verdict.startsWith("Live data unavailable");
   v.classList.remove("hidden");
   v.className = "verdict " + (isWait ? "wait" : isGrab ? "grab" : "info");
   v.querySelector(".v").textContent = d.verdict;
   v.querySelector(".r").textContent = d.reason;
+
+  // timetable validity notice
+  const note = v.querySelector(".note");
+  const validTo = d.timetable_valid_to
+    ? ` Timetable data valid to ${d.timetable_valid_to}.`
+    : "";
+  note.textContent =
+    "No direct alternative bus on this route. T815 is a one-way loop; all times are estimates." +
+    validTo;
 
   t.innerHTML = (d.trips || []).map(tr => `
     <div class="trip">
@@ -206,7 +231,8 @@ function render(d) {
       ${tr.status === "Delayed" ? `<div class="t-detail">Running ~${esc(tr.delay_min)} min late (estimate).</div>` : ""}
       ${tr.passed_kk10 ? `<div class="t-detail">Bus already passed KK10 on this lap.</div>` : ""}
       ${tr.bus_near ? `<div class="t-detail">Last seen near ${esc(tr.bus_near)}${tr.bus_seen_age_sec != null ? ", " + esc(tr.bus_seen_age_sec) + "s ago" : ""}.</div>` : ""}
-    </div>`).join("");
+    </div>`).join("") ||
+    `<div class="empty">${esc(d.reason || "No upcoming trips.")}</div>`;
 
   const st = document.getElementById("status");
   if (d.data && d.data.recorder_live) {
@@ -216,20 +242,32 @@ function render(d) {
     st.textContent = "Live data unavailable — timetable only";
     st.className = "statusline down";
   }
+  if (isStale) v.classList.add("stale");
 }
 
 async function load() {
   const dl = document.getElementById("deadline").value;
   const go = document.getElementById("go");
+  const st = document.getElementById("status");
   go.disabled = true;
+  go.textContent = "…";
+  st.textContent = "Loading live data…";
+  st.className = "statusline";
   try {
     const q = dl ? "?deadline=" + encodeURIComponent(dl) : "";
     const r = await fetch("/api/t815" + q);
-    render(await r.json());
+    if (!r.ok) {
+      let msg = `API error (${r.status})`;
+      try { const j = await r.json(); if (j.error) msg = j.error; } catch {}
+      render({ error: msg });
+    } else {
+      render(await r.json());
+    }
   } catch (e) {
     render({ error: "Could not reach the API: " + e.message });
   } finally {
     go.disabled = false;
+    go.textContent = "Check";
   }
 }
 
@@ -242,10 +280,19 @@ async function loadFare() {
   bar.classList.add("hidden");
   try {
     const r = await fetch("/api/fares?profile=" + encodeURIComponent(p));
+    if (!r.ok) { box.classList.add("hidden"); return; }
     const d = await r.json();
     lastFare = d.fare;
-    if (!d.fare) { box.classList.add("hidden"); return; }
-    box.classList.remove("hidden");
+    if (!d.fare) {
+      box.classList.remove("hidden");
+      box.classList.add("nofare");
+      document.getElementById("f-price").textContent = "—";
+      document.getElementById("f-basis").textContent = "No fare data for this journey yet.";
+      document.getElementById("f-saved").textContent = "";
+      document.getElementById("f-src").textContent = "";
+      return;
+    }
+    box.classList.remove("hidden", "nofare");
     document.getElementById("f-price").textContent = "RM " + d.fare.amount.toFixed(2);
     document.getElementById("f-basis").textContent =
       `${d.fare.profile.label} · ${d.fare.basis} · ${d.fare.payment}`;
