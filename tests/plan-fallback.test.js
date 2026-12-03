@@ -100,7 +100,7 @@ test("renderer: manual card renders 'Via UM shuttle' with modes, steps, links", 
   assert.match(js, /ms\.modes/);
   assert.match(js, /MODE_ICON/);
   assert.match(js, /ms\.steps/);
-  assert.match(js, /Check shuttle times/);
+  assert.ok(!js.includes("Check shuttle times"), "no fake-times action");
   assert.match(js, /ms\.links/);
   // walk/bus/shuttle/transfer icons exist in the symbol library
   const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
