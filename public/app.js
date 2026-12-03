@@ -352,11 +352,12 @@ function setPinMode(mode) {
     document.querySelector(".mapnote").textContent =
       pinMode === "pickup" ? "Tap the map to set your PICKUP point." : "Tap the map to set your DESTINATION.";
   } else {
-    document.querySelector(".mapnote").textContent = "Select a pin button first, then tap the map. Coordinates stay in your browser.";
+    document.querySelector(".mapnote").textContent = "Select a pin button first, then tap the map. Selected points are sent to Bas Hantu to plan a route.";
   }
 }
 
 function setPointFromMap(lat, lon, which) {
+  if (!map) return; // map collapsed/failed: pin actions are inert by design
   const label = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
   if (which === "pickup") {
     planFrom = { lat, lon, name: label };
@@ -389,8 +390,9 @@ function setPointFromMap(lat, lon, which) {
 }
 
 function useMyLocation() {
-  // on tap only; coordinates never leave the browser
-  if (!navigator.geolocation) return;
+  // geolocation is used on tap only; the selected point is sent to the
+  // plan API when the rider runs a search (see mapnote)
+  if (!navigator.geolocation || !map) return;
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       setPointFromMap(pos.coords.latitude, pos.coords.longitude, "pickup");
@@ -402,6 +404,9 @@ function useMyLocation() {
 }
 
 function initMap() {
+  // the map starts collapsed (map-body hidden): Leaflet measures size
+  // at init, so the map is created lazily on first expand and resized
+  // after each toggle
   const mapEl = document.getElementById("map");
   if (!mapEl || typeof L === "undefined") return; // Leaflet failed to load: planner still works via search/coords
   try {
@@ -415,9 +420,25 @@ function initMap() {
       if (!pinMode) return;
       setPointFromMap(e.latlng.lat, e.latlng.lng, pinMode);
     });
+    map.invalidateSize();
   } catch { map = null; }
 }
-initMap();
+
+// collapsible map: create lazily on first expand, recalculate Leaflet
+// size on every show/hide (initMap guards against double init)
+let mapShown = false;
+let mapInited = false;
+function toggleMap() {
+  mapShown = !mapShown;
+  const body = document.getElementById("map-body");
+  const label = document.getElementById("map-toggle-label");
+  const btn = document.getElementById("map-toggle");
+  body.classList.toggle("hidden", !mapShown);
+  btn.setAttribute("aria-expanded", String(mapShown));
+  if (label) label.textContent = mapShown ? "Hide map" : "Show map & pin tools";
+  if (mapShown && !mapInited) { initMap(); mapInited = true; }
+  if (mapShown && map) map.invalidateSize();
+}
 
 async function planJourney(preferredRoute) {
   const from = resolvePoint(planFrom, document.getElementById("from-input").value);
@@ -470,6 +491,18 @@ async function planJourney(preferredRoute) {
   }
 }
 
+// idle vs results layout: the plan grid centers the form when nothing
+// has been searched; a verdict or any result switches to two columns
+function updatePlanLayout() {
+  const layout = document.querySelector(".plan-layout");
+  const verdict = document.getElementById("plan-verdict");
+  const results = document.getElementById("plan-results");
+  if (!layout || !verdict || !results || !results.children) return;
+  const verdictShown = !verdict.classList.contains("hidden");
+  const resultsShown = results.children.length > 0;
+  layout.classList.toggle("idle", !verdictShown && !resultsShown);
+}
+
 function renderPlan(d, vEl, rEl, sEl) {
   if (d.error) {
     vEl.classList.remove("hidden");
@@ -478,6 +511,7 @@ function renderPlan(d, vEl, rEl, sEl) {
     vEl.querySelector(".r").textContent = "";
     rEl.innerHTML = "";
     sEl.classList.add("hidden");
+    updatePlanLayout();
     return;
   }
   // public-transport choices first: Wait/Switch/itinerary guidance is
@@ -533,7 +567,7 @@ function renderPlan(d, vEl, rEl, sEl) {
         ${leg.status ? badge(leg.status) : `<span class="vbadge v-unverified">Scheduled</span>`}
         <span class="dep-arr">${esc(leg.board_stop)} → ${esc(leg.alight_stop)}, arr ${esc(leg.alight_at_hm)}</span>
       </div>
-      ${leg.transfer_walk_min ? `<div class="t-detail">↓ ${esc(leg.transfer_walk_min)} min transfer walk</div>` : ""}`).join("");
+      ${leg.transfer_walk_min ? `<div class="t-detail">Transfer: ${esc(leg.transfer_walk_min)} min walk</div>` : ""}`).join("");
     const timed = it.fully_timed
       ? ` · end-to-end ~${esc(it.total_min)} min`
       : ` · legs are scheduled times, no end-to-end estimate`;
@@ -588,7 +622,7 @@ function renderPlan(d, vEl, rEl, sEl) {
   if (d.walk && !d.error) {
     const w = d.walk;
     const strip = `<div class="walkstrip">
-      <span class="ws-label">🚶 Walking</span>
+      <span class="ws-label">Walking</span>
       <span class="ws-time">${esc(w.walk_min)} min</span>
       <span class="ws-dist">${esc(w.walk_dist_m)} m straight-line · approximate</span>
       ${w.bus_min != null ? `<span class="ws-vs">vs bus ${esc(w.bus_min)} min door-to-door</span>` : ""}
@@ -612,6 +646,7 @@ function renderPlan(d, vEl, rEl, sEl) {
       (near.length ? near.join("") : "") +
       `<div class="empty">${esc(d.reason || "No direct route found — see the nearest stops above.")}</div>`;
   }
+  updatePlanLayout();
 }
 
 /* ---------- dialog ---------- */
@@ -984,7 +1019,7 @@ async function loadFare() {
     const isOfficial = d.fare.verification === "official";
     document.getElementById("f-src").innerHTML =
       (isOfficial
-        ? '<span class="vbadge v-official">✓ Official</span>'
+        ? '<span class="vbadge v-official">Official</span>'
         : '<span class="vbadge v-unverified">Unverified</span>') +
       (d.fare.normal_fare_note ? " " + esc(d.fare.normal_fare_note) : "") +
       ` Last checked ${esc(d.fare.last_checked)} · mrt.com/myrapid`;
@@ -1054,7 +1089,9 @@ function renderExpenses() {
   el.innerHTML = list.slice().reverse().map((r, i) => {
     const idx = list.length - 1 - i;
     return `<div class="exp">
-      <span class="x" onclick="delExp(${idx})">✕</span>
+      <button type="button" class="x" onclick="delExp(${idx})" aria-label="Delete this record">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
       <span class="amt">RM ${r.amount.toFixed(2)}</span> · ${esc(r.route)} · ${esc(r.profile)}
       <div class="d">${esc(r.date)} ${esc(r.time)} · ${esc(r.from)} → ${esc(r.to)}</div>
     </div>`;
@@ -1087,6 +1124,7 @@ function resetAll() {
 /* ---------- init ---------- */
 document.getElementById("profile").value = ls(LS_PROFILE, "standard");
 renderFavoriteStart();
+updatePlanLayout();
 load();
 loadFare();
 setInterval(load, 60000);
