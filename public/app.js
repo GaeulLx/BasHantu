@@ -646,10 +646,9 @@ function renderPlan(d, vEl, rEl, sEl) {
   const hasNear = !!(d.pickup?.stops?.length || d.destination?.stops?.length);
 
   const noRouteCard = () => {
-    // Consider Grab is a short secondary line ONLY when the API's
-    // fallback actually applies; walking/shuttle/guidance states don't
-    const grabApplies = /Grab/i.test(d.verdict ?? "")
-      || (!d.walk?.walking_faster && !d.manual_sequence && !/walk/i.test(d.verdict ?? ""));
+    // Consider Grab appears ONLY on the explicit fallback verdict —
+    // never inferred from other payload shapes
+    const grabApplies = d.verdict === "Consider Grab";
     const walk = d.walk?.walking_faster && d.walk.walk_min != null
       ? `Walking is about ${esc(d.walk.walk_min)} min (${esc(d.walk.walk_dist_m)} m straight-line, approximate).`
       : "";
@@ -688,6 +687,9 @@ function renderPlan(d, vEl, rEl, sEl) {
   const walkWins = Boolean(d.walk?.walking_faster);
   const hasOptions = (d.routes?.length ?? 0) + (d.itineraries?.length ?? 0) > 0
     || hasManual || walkWins;
+  // the no-route card replaces the verdict block entirely — hide it so
+  // the long paragraph from the API doesn't repeat under the card
+  vEl.classList.toggle("hidden", !hasOptions && !d.error);
   rEl.innerHTML = hasOptions
     ? walkStrip +
       (walkWins && !(d.routes?.length || d.itineraries?.length)

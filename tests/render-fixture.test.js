@@ -125,6 +125,12 @@ for (const [name, d] of Object.entries(scenarios)) {
   }
   // layout: narrow mobile is pure CSS, but check the classes exist
   if (!d.error) has(/disclose near-disclose|trip planroute|noroute/);
+  // no-route card replaces the verdict block: hidden when no-route card
+  // renders, visible alongside options
+  if (/Grab/.test(d.verdict ?? "")) {
+    checks.push({ re: "verdict hidden on no-route card",
+      ok: elements["plan-verdict"].classList.contains("hidden"), msg: "" });
+  }
   for (const c of checks) if (!c.ok) { fails++; console.log(`FAIL [${name}] /${c.re}/ — ${c.msg}`); }
   console.log(`${fails ? "…checked" : "ok"}: ${name} (${html.length} chars)`);
 }
