@@ -4,6 +4,12 @@
 // in the right direction, and list its next departures with live
 // ghost-watch status. No transfers: we only have bus feeds, so
 // multi-leg routing would be fiction. All data from D1.
+//
+// Coordinate mode (/api/plan-coords): any lat/lon snaps to nearby
+// stops (400 m, then 800 m, then 1.2 km rings) and the search runs
+// across the 5 nearest pickup and destination stops.
+
+import { snapToStops, nearestStops, walkSec } from "./nearby.js";
 
 const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
 const WEEKDAY_FULL = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -28,7 +34,7 @@ export function fmtHM(sec) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-function serviceRunsOn(serviceId, dateStr, weekday, calendar, calendarDates) {
+export function serviceRunsOn(serviceId, dateStr, weekday, calendar, calendarDates) {
   let runs = null;
   for (const c of calendar) {
     if (c.service_id !== serviceId) continue;
@@ -47,7 +53,7 @@ function serviceRunsOn(serviceId, dateStr, weekday, calendar, calendarDates) {
  * Fixed trips: the trip's own start time. Frequency trips: expand the
  * headway window into candidate departures (nearest few only).
  */
-function nextDepartures(trips, boardIdx, alightIdx, nowSecOfDay, date, weekday, cal, cdates, limit) {
+export function nextDepartures(trips, boardIdx, alightIdx, nowSecOfDay, date, weekday, cal, cdates, limit) {
   const out = [];
   for (const t of trips) {
     if (!serviceRunsOn(t.service, date, weekday, cal, cdates)) continue;
@@ -116,56 +122,21 @@ async function findLiveTrips(db, category, tripIds, nowSec) {
 }
 
 /**
- * GET /api/plan?from=STOP&to=STOP&deadline=HH:MM&limit=3
- * Returns candidate direct routes with next departures + live status,
- * and a Wait / Switch hint per route + overall verdict.
+ * Search all direct routes from stop `from` to stop `to`.
+ * Returns candidate route objects (unranked) or [] if none.
+ * Shared by /api/plan and the coordinate-mode pair search.
  */
-export async function handlePlan(request, env) {
-  const url = new URL(request.url);
-  const from = url.searchParams.get("from");
-  const to = url.searchParams.get("to");
-  const deadlineStr = url.searchParams.get("deadline");
-  if (!from || !to) {
-    return Response.json({ error: "from and to stop ids required" }, { status: 400 });
-  }
-  if (from === to) {
-    return Response.json({ error: "origin and destination are the same stop" }, { status: 400 });
-  }
-
-  // stop lookup
+async function searchDirectRoutes(env, from, to, cals, liveCats, nowSec, date, weekday, nowSecOfDay) {
   const sRows = await env.DB.prepare(
     "SELECT stop_id, name, lat, lon, route_keys FROM stops_static WHERE stop_id IN (?, ?)"
   ).bind(from, to).all();
   const stopInfo = {};
   for (const r of sRows.results ?? []) stopInfo[r.stop_id] = r;
-  if (!stopInfo[from] || !stopInfo[to]) {
-    return Response.json({ error: "unknown stop id" }, { status: 404 });
-  }
+  if (!stopInfo[from] || !stopInfo[to]) return [];
 
-  const nowSec = Math.floor(Date.now() / 1000);
-  const { date, weekday } = dateParts(nowSec);
-  const nowSecOfDay = secOfDayMYT(nowSec);
-
-  // calendar cache
-  const calRows = await env.DB.prepare("SELECT category, data FROM network_calendars").all();
-  const cals = {};
-  for (const r of calRows.results ?? []) {
-    try { cals[r.category] = JSON.parse(r.data); } catch {}
-  }
-
-  // routes serving both stops
   const fromRoutes = new Set(JSON.parse(stopInfo[from].route_keys || "[]"));
   const toRoutes = new Set(JSON.parse(stopInfo[to].route_keys || "[]"));
   const common = [...fromRoutes].filter((r) => toRoutes.has(r));
-
-  // recorder health per category
-  const liveCats = {};
-  for (const c of ["rapid-bus-kl", "rapid-bus-mrtfeeder"]) {
-    const r = await env.DB.prepare(
-      "SELECT MAX(poll_ts) AS t FROM polls WHERE category = ? AND ok = 1"
-    ).bind(c).first();
-    liveCats[c] = r && r.t && nowSec - r.t < 300;
-  }
 
   const candidates = [];
   for (const routeKey of common) {
@@ -223,8 +194,63 @@ export async function handlePlan(request, env) {
       category: row.category,
       stops_on_route: pattern.length,
       departures: depsDetailed,
+      board_stop: { stop_id: from, name: stopInfo[from].name },
+      alight_stop: { stop_id: to, name: stopInfo[to].name },
     });
   }
+  return candidates;
+}
+
+/** Load shared context (calendars + recorder health) for searches. */
+async function loadContext(env, nowSec) {
+  const calRows = await env.DB.prepare("SELECT category, data FROM network_calendars").all();
+  const cals = {};
+  for (const r of calRows.results ?? []) {
+    try { cals[r.category] = JSON.parse(r.data); } catch {}
+  }
+  const liveCats = {};
+  for (const c of ["rapid-bus-kl", "rapid-bus-mrtfeeder"]) {
+    const r = await env.DB.prepare(
+      "SELECT MAX(poll_ts) AS t FROM polls WHERE category = ? AND ok = 1"
+    ).bind(c).first();
+    liveCats[c] = r && r.t && nowSec - r.t < 300;
+  }
+  return { cals, liveCats };
+}
+
+/**
+ * GET /api/plan?from=STOP&to=STOP&deadline=HH:MM&limit=3
+ * Returns candidate direct routes with next departures + live status,
+ * and a Wait / Switch hint per route + overall verdict.
+ */
+export async function handlePlan(request, env) {
+  const url = new URL(request.url);
+  const from = url.searchParams.get("from");
+  const to = url.searchParams.get("to");
+  const deadlineStr = url.searchParams.get("deadline");
+  if (!from || !to) {
+    return Response.json({ error: "from and to stop ids required" }, { status: 400 });
+  }
+  if (from === to) {
+    return Response.json({ error: "origin and destination are the same stop" }, { status: 400 });
+  }
+
+  // stop lookup
+  const sRows = await env.DB.prepare(
+    "SELECT stop_id, name, lat, lon, route_keys FROM stops_static WHERE stop_id IN (?, ?)"
+  ).bind(from, to).all();
+  const stopInfo = {};
+  for (const r of sRows.results ?? []) stopInfo[r.stop_id] = r;
+  if (!stopInfo[from] || !stopInfo[to]) {
+    return Response.json({ error: "unknown stop id" }, { status: 404 });
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const { date, weekday } = dateParts(nowSec);
+  const nowSecOfDay = secOfDayMYT(nowSec);
+  const { cals, liveCats } = await loadContext(env, nowSec);
+
+  const candidates = await searchDirectRoutes(env, from, to, cals, liveCats, nowSec, date, weekday, nowSecOfDay);
 
   candidates.sort((a, b) => a.departures[0].board_at - b.departures[0].board_at);
   const shown = candidates.slice(0, 4);
@@ -289,5 +315,167 @@ export async function handleStops(request, env) {
       lat: r.lat,
       lon: r.lon,
     })),
+  });
+}
+
+/**
+ * GET /api/nearby-stops?lat=&lon= — snap a coordinate to stops.
+ * Rings 400 m -> 800 m -> 1.2 km; walk time at 4.5 km/h (approximate).
+ */
+export async function handleNearbyStops(request, env) {
+  const url = new URL(request.url);
+  const lat = Number(url.searchParams.get("lat"));
+  const lon = Number(url.searchParams.get("lon"));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) ||
+      Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+    return Response.json({ error: "valid lat and lon required" }, { status: 400 });
+  }
+  // stops near the point: bbox prefilter on the indexed table, then snap
+  // 1.2 km is ~0.011 degrees latitude; use a slightly wider box
+  const dLat = 0.012;
+  const dLon = 0.012 / Math.cos(lat * Math.PI / 180 || 1e-9);
+  const rows = await env.DB.prepare(
+    `SELECT stop_id, name, lat, lon FROM stops_static
+     WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?`
+  ).bind(lat - dLat, lat + dLat, lon - dLon, lon + dLon).all();
+  const result = snapToStops(lat, lon, rows.results ?? []);
+  return Response.json({
+    lat, lon,
+    ring: result.ring,
+    stops: result.stops,
+    note: result.ring
+      ? `Stops within ${result.ring} m. Walking distance/time are straight-line approximations (4.5 km/h).`
+      : "No stop within 1.2 km.",
+  });
+}
+
+/**
+ * GET /api/plan-coords?flat=&flon=&tlat=&tlon=&deadline=HH:MM
+ * Coordinate-mode planning: snap both points, take the 5 nearest stops
+ * each end, search direct routes across all pairs, and rank candidates
+ * by total door-to-door time: walk + wait + ride + walk.
+ */
+export async function handlePlanCoords(request, env) {
+  const url = new URL(request.url);
+  const flat = Number(url.searchParams.get("flat"));
+  const flon = Number(url.searchParams.get("flon"));
+  const tlat = Number(url.searchParams.get("tlat"));
+  const tlon = Number(url.searchParams.get("tlon"));
+  const deadlineStr = url.searchParams.get("deadline");
+  for (const [v, name] of [[flat, "flat"], [flon, "flon"], [tlat, "tlat"], [tlon, "tlon"]]) {
+    if (!Number.isFinite(v) || Math.abs(v) > (name.endsWith("lat") ? 90 : 180)) {
+      return Response.json({ error: `valid ${name} required` }, { status: 400 });
+    }
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const { date, weekday } = dateParts(nowSec);
+  const nowSecOfDay = secOfDayMYT(nowSec);
+  const { cals, liveCats } = await loadContext(env, nowSec);
+
+  // snap both points: nearest 5 each (with walk distance/time)
+  async function stopsNear(lat, lon) {
+    const dLat = 0.015;
+    const dLon = 0.015 / Math.cos(lat * Math.PI / 180 || 1e-9);
+    const rows = await env.DB.prepare(
+      `SELECT stop_id, name, lat, lon FROM stops_static
+       WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?`
+    ).bind(lat - dLat, lat + dLat, lon - dLon, lon + dLon).all();
+    return nearestStops(lat, lon, rows.results ?? [], 5);
+  }
+
+  const pickupStops = await stopsNear(flat, flon);
+  const destStops = await stopsNear(tlat, tlon);
+
+  if (!pickupStops.length || !destStops.length) {
+    return Response.json({
+      now_ts: nowSec,
+      pickup: { stops: pickupStops, note: pickupStops.length ? null : "No stop within 1.2 km of pickup." },
+      destination: { stops: destStops, note: destStops.length ? null : "No stop within 1.2 km of destination." },
+      routes: [],
+      verdict: "No bus stop nearby",
+      reason: !pickupStops.length
+        ? "No bus stop within 1.2 km of your starting point."
+        : "No bus stop within 1.2 km of your destination.",
+      note: "Direct routes only (no transfers). Walk distances/times are straight-line approximations.",
+    });
+  }
+
+  // search all pickup x destination stop pairs (5x5 = 25 max)
+  const pickupById = Object.fromEntries(pickupStops.map((s) => [s.stop_id, s]));
+  const destById = Object.fromEntries(destStops.map((s) => [s.stop_id, s]));
+  let all = [];
+  for (const p of pickupStops) {
+    for (const d of destStops) {
+      if (p.stop_id === d.stop_id) continue;
+      const cands = await searchDirectRoutes(
+        env, p.stop_id, d.stop_id, cals, liveCats, nowSec, date, weekday, nowSecOfDay
+      );
+      all = all.concat(cands);
+    }
+  }
+
+  // dedupe by (route, board stop, alight stop) and rank by total time:
+  // walk to pickup + wait + ride + walk from alight stop
+  const seen = new Set();
+  const ranked = [];
+  for (const c of all) {
+    const key = `${c.route_key}|${c.board_stop.stop_id}|${c.alight_stop.stop_id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const dep = c.departures[0];
+    const walkTo = pickupById[c.board_stop.stop_id]?.walk_min ?? 99;
+    const walkFrom = destById[c.alight_stop.stop_id]?.walk_min ?? 99;
+    // total = walk to stop + wait until board + ride + walk from stop
+    const waitSec = Math.max(0, dep.board_at - nowSecOfDay);
+    const totalMin = walkTo + Math.round(waitSec / 60) +
+      Math.round((dep.alight_at - dep.board_at) / 60) + walkFrom;
+    ranked.push({ ...c, walk_to_min: walkTo, walk_from_min: walkFrom, total_min: totalMin });
+  }
+  ranked.sort((a, b) => a.total_min - b.total_min);
+  const shown = ranked.slice(0, 4);
+
+  // deadline + verdict (door-to-door including walk legs)
+  let deadlineSec = null;
+  if (deadlineStr && /^\d{1,2}:\d{2}$/.test(deadlineStr)) {
+    const [h, m] = deadlineStr.split(":").map(Number);
+    if (h < 24 && m < 60) {
+      deadlineSec = h * 3600 + m * 60;
+      if (deadlineSec < nowSecOfDay - 600) deadlineSec += 86400;
+    }
+  }
+
+  let verdict = null;
+  let reason = null;
+  if (deadlineSec != null && shown.length) {
+    const best = shown[0];
+    const arrival = nowSecOfDay + best.total_min * 60;
+    if (arrival <= deadlineSec + 240) {
+      verdict = "Wait";
+      reason = `Walk ${best.walk_to_min} min to ${best.board_stop.name}, Route ${best.route_id} arrives ${best.departures[0].board_at_hm}; door-to-door about ${best.total_min} min, before your ${fmtHM(deadlineSec)} deadline.`;
+    } else {
+      verdict = "Consider Grab";
+      reason = `Best bus option is door-to-door ${best.total_min} min (Route ${best.route_id} from ${best.board_stop.name}), arriving after your ${fmtHM(deadlineSec)} deadline.`;
+    }
+  } else if (!shown.length) {
+    // never a dead end: show the best partial option per the design
+    const bestPartial = pickupStops[0];
+    verdict = "Consider Grab";
+    reason = `No direct route found between stops near your points. Nearest pickup stop is ${bestPartial.name} (${bestPartial.dist_m} m away) — see its routes, or consider Grab.`;
+  } else {
+    verdict = "Wait";
+    reason = `Best option: walk ${shown[0].walk_to_min} min to ${shown[0].board_stop.name}, Route ${shown[0].route_id} at ${shown[0].departures[0].board_at_hm} — door-to-door about ${shown[0].total_min} min.`;
+  }
+
+  return Response.json({
+    now_ts: nowSec,
+    pickup: { stops: pickupStops },
+    destination: { stops: destStops },
+    deadline: deadlineStr ?? null,
+    verdict,
+    reason,
+    routes: shown,
+    total_candidates: ranked.length,
+    note: "Direct routes only (no transfers), searched across the 5 nearest pickup and destination stops. Walk distances/times are straight-line approximations (4.5 km/h). Times are estimates.",
   });
 }
