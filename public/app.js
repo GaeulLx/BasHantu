@@ -404,11 +404,12 @@ function useMyLocation() {
 }
 
 function initMap() {
-  // the map starts collapsed (map-body hidden): Leaflet measures size
-  // at init, so the map is created lazily on first expand and resized
-  // after each toggle
+  // map is visible by default (as in baseline): create it at load so
+  // Leaflet measures the laid-out container correctly. initMap also
+  // re-validates size on every layout change (idle -> results grid).
   const mapEl = document.getElementById("map");
   if (!mapEl || typeof L === "undefined") return; // Leaflet failed to load: planner still works via search/coords
+  if (map) { map.invalidateSize(); return; } // already created
   try {
     map = L.map(mapEl, { attributionControl: true }).setView([3.1299, 101.6505], 14);
     // OSM tiles; if tiles fail, the map pane stays blank but the app keeps working
@@ -423,18 +424,21 @@ function initMap() {
     map.invalidateSize();
   } catch { map = null; }
 }
+initMap();
 
-// collapsible map: create lazily on first expand, recalculate Leaflet
-// size on every show/hide (initMap guards against double init)
-let mapShown = false;
+let mapShown = true;
 let mapInited = false;
+
+// optional collapse affordance when a collapse control exists; with the
+// map visible by default this is inert unless markup provides the button
 function toggleMap() {
-  mapShown = !mapShown;
   const body = document.getElementById("map-body");
-  const label = document.getElementById("map-toggle-label");
   const btn = document.getElementById("map-toggle");
+  if (!body || !btn) return;
+  mapShown = !mapShown;
   body.classList.toggle("hidden", !mapShown);
   btn.setAttribute("aria-expanded", String(mapShown));
+  const label = document.getElementById("map-toggle-label");
   if (label) label.textContent = mapShown ? "Hide map" : "Show map & pin tools";
   if (mapShown && !mapInited) { initMap(); mapInited = true; }
   if (mapShown && map) map.invalidateSize();
@@ -501,6 +505,9 @@ function updatePlanLayout() {
   const verdictShown = !verdict.classList.contains("hidden");
   const resultsShown = results.children.length > 0;
   layout.classList.toggle("idle", !verdictShown && !resultsShown);
+  // idle <-> results changes the map container's width: Leaflet must
+  // re-measure or tiles/drag bounds go stale
+  if (map) map.invalidateSize();
 }
 
 function renderPlan(d, vEl, rEl, sEl) {

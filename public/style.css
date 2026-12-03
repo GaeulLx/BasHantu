@@ -349,14 +349,6 @@ button:disabled { cursor: default; }
 
 /* ---------- map (collapsible) ---------- */
 .mapbox { margin-top: 12px; border-top: 1px solid var(--rule); padding-top: 10px; }
-.map-toggle {
-  width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
-  background: transparent; border: 1px solid var(--rule); color: var(--text-dim);
-  font-size: .8rem; font-weight: 500; border-radius: 9px;
-}
-.map-toggle:hover { color: var(--text); border-color: var(--rule-strong); }
-.map-toggle .icon { width: 16px; height: 16px; }
-.map-body { margin-top: 10px; }
 .maptools { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
 .maptools .ghostb.active { border-color: var(--accent); color: var(--accent); }
 #map {
