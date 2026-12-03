@@ -1,4 +1,10 @@
 {
+  "default_journey": {
+    "route_id": "T815",
+    "boarding_stop_id": "12000801",
+    "alight_stop_id": "12000750",
+    "note": "Legacy /api/fares default (T815 KK10 -> Phileo), declared in data instead of hardcoded in code."
+  },
   "profiles": {
     "standard": {
       "label": "Standard",
@@ -79,6 +85,8 @@
       "route_id": "T816",
       "route_name": "MRT Phileo Damansara - SS2/PJ feeder",
       "category": "rapid-bus-mrtfeeder",
+      "placeholder": true,
+      "placeholder_note": "Same-stop record kept only as a source note; excluded from fare lookup (a boarding stop cannot be an alight stop).",
       "boarding_stop_id": "12000750",
       "alight_stop_id": "12000750",
       "fare_type": "starts_from",

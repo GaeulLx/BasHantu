@@ -52,8 +52,12 @@ export function serviceRunsOn(serviceId, dateStr, weekday, calendar, calendarDat
  * Next departures of a route crossing (boardIdx -> alightIdx) after now.
  * Fixed trips: the trip's own start time. Frequency trips: expand the
  * headway window into candidate departures (nearest few only).
+ * minBoardAt (seconds of day): earliest BOARDABLE time at the stop —
+ * callers pass now + access walk so a bus that leaves the stop before
+ * the rider can reach it is never counted (walk time counted once).
  */
-export function nextDepartures(trips, boardIdx, alightIdx, nowSecOfDay, date, weekday, cal, cdates, limit) {
+export function nextDepartures(trips, boardIdx, alightIdx, nowSecOfDay, date, weekday, cal, cdates, limit, minBoardAt) {
+  const boardableFrom = minBoardAt ?? nowSecOfDay - 120;
   const out = [];
   for (const t of trips) {
     if (!serviceRunsOn(t.service, date, weekday, cal, cdates)) continue;
@@ -67,7 +71,7 @@ export function nextDepartures(trips, boardIdx, alightIdx, nowSecOfDay, date, we
         for (let dep = t.start; dep <= fend; dep += headway) {
           if (dep < fstart) continue;
           const boardAt = dep + board;
-          if (boardAt >= nowSecOfDay - 120) {
+          if (boardAt >= boardableFrom) {
             out.push({
               trip_id: t.trip_id,
               dep,
@@ -82,7 +86,7 @@ export function nextDepartures(trips, boardIdx, alightIdx, nowSecOfDay, date, we
       }
     } else {
       const boardAt = t.start + board;
-      if (boardAt >= nowSecOfDay - 120) {
+      if (boardAt >= boardableFrom) {
         out.push({
           trip_id: t.trip_id,
           dep: t.start,
@@ -114,7 +118,7 @@ async function findLiveTrips(db, category, tripIds, nowSec) {
     for (const v of vehicles) {
       if (tripIds.includes(v[1]) && !found.has(v[1])) {
         const age = nowSec - v[5];
-        if (age <= 600) found.set(v[1], { vehicle: v, age, poll_ts: r.poll_ts });
+        if (age >= 0 && age < 300) found.set(v[1], { vehicle: v, age, poll_ts: r.poll_ts });
       }
     }
   }
@@ -126,7 +130,7 @@ async function findLiveTrips(db, category, tripIds, nowSec) {
  * Returns candidate route objects (unranked) or [] if none.
  * Shared by /api/plan and the coordinate-mode pair search.
  */
-async function searchDirectRoutes(env, from, to, cals, liveCats, nowSec, date, weekday, nowSecOfDay) {
+async function searchDirectRoutes(env, from, to, cals, liveCats, nowSec, date, weekday, nowSecOfDay, minBoardAt) {
   const sRows = await env.DB.prepare(
     "SELECT stop_id, name, lat, lon, route_keys FROM stops_static WHERE stop_id IN (?, ?)"
   ).bind(from, to).all();
@@ -163,7 +167,7 @@ async function searchDirectRoutes(env, from, to, cals, liveCats, nowSec, date, w
     // gather departures across direction patterns (use the earliest-serving pair)
     let best = null;
     for (const [bi, ai] of pairs) {
-      const deps = nextDepartures(data.trips, bi, ai, nowSecOfDay, date, weekday, cal, cdates, 4);
+      const deps = nextDepartures(data.trips, bi, ai, nowSecOfDay, date, weekday, cal, cdates, 4, minBoardAt);
       if (deps.length && (!best || deps[0].board_at < best[0].board_at)) best = deps;
     }
     if (!best) continue;
@@ -175,7 +179,7 @@ async function searchDirectRoutes(env, from, to, cals, liveCats, nowSec, date, w
       const found = live.get(d.trip_id);
       let status = "Not detected";
       if (!liveCats[row.category]) status = "Insufficient data";
-      else if (found) status = "Detected";
+      else if (found && !d.headway) status = "Detected";
       return {
         ...d,
         board_at_hm: fmtHM(d.board_at),
@@ -213,9 +217,59 @@ async function loadContext(env, nowSec) {
     const r = await env.DB.prepare(
       "SELECT MAX(poll_ts) AS t FROM polls WHERE category = ? AND ok = 1"
     ).bind(c).first();
-    liveCats[c] = r && r.t && nowSec - r.t < 300;
+    liveCats[c] = r && r.t && r.t <= nowSec && nowSec - r.t < 300;
   }
   return { cals, liveCats };
+}
+
+function parseDeadline(value, now) {
+  if (!/^\d{1,2}:\d{2}$/.test(value ?? "")) return null;
+  const [hours, minutes] = value.split(":").map(Number);
+  if (hours > 23 || minutes > 59) return null;
+  const deadline = hours * 3600 + minutes * 60;
+  return deadline < now - 600 ? deadline + 86400 : deadline;
+}
+
+export function recommendBus(routes, deadline, now, preferredRoute) {
+  const options = routes.flatMap((route) => route.departures.map((departure) => ({
+    route, departure, arrival: departure.alight_at + (route.walk_from_sec ?? 0),
+  }))).filter(({ departure }) => departure.board_at >= now)
+    .sort((a, b) => a.arrival - b.arrival);
+  const onTime = options.filter(({ arrival }) => deadline == null || arrival <= deadline);
+  const live = onTime.filter(({ departure }) =>
+    departure.status === "Detected" || departure.status === "Delayed");
+  const preferred = preferredRoute || options[0]?.route.route_id;
+  const best = live.find(({ route }) => route.route_id === preferred) || live[0];
+  if (best) {
+    const { route, departure, arrival } = best;
+    const walk = route.walk_to_min ? `Walk about ${route.walk_to_min} min to ` : "Board at ";
+    return {
+      verdict: route.route_id === preferred ? "Wait" : "Switch",
+      reason: `${walk}${route.board_stop.name}. Route ${route.route_id} boards around ${departure.board_at_hm}; estimated arrival ${fmtHM(arrival)}${deadline == null ? "" : ` (due by ${fmtHM(deadline)})`}.`,
+      recommended_route_key: route.route_key,
+    };
+  }
+  const scheduled = onTime[0];
+  if (scheduled) {
+    const unavailable = onTime.every(({ departure }) => departure.status === "Insufficient data");
+    return {
+      verdict: unavailable ? "Live data unavailable — timetable only" : deadline == null ? "Scheduled option" : "Consider Grab",
+      reason: `Timetable: Route ${scheduled.route.route_id} arrives around ${fmtHM(scheduled.arrival)}. Live GPS does not confirm this departure.`,
+    };
+  }
+  return {
+    verdict: "Consider Grab",
+    reason: options.length
+      ? `No boardable direct bus is scheduled to arrive by ${fmtHM(deadline)}.`
+      : "No upcoming direct bus was found.",
+  };
+}
+
+function showRecommended(routes, key) {
+  const shown = routes.slice(0, 4);
+  const selected = routes.find((route) => route.route_key === key);
+  if (selected && !shown.includes(selected)) shown[shown.length - 1] = selected;
+  return shown;
 }
 
 /**
@@ -253,47 +307,20 @@ export async function handlePlan(request, env) {
   const candidates = await searchDirectRoutes(env, from, to, cals, liveCats, nowSec, date, weekday, nowSecOfDay);
 
   candidates.sort((a, b) => a.departures[0].board_at - b.departures[0].board_at);
-  const shown = candidates.slice(0, 4);
-
-  // deadline + verdict
-  let deadlineSec = null;
-  if (deadlineStr && /^\d{1,2}:\d{2}$/.test(deadlineStr)) {
-    const [h, m] = deadlineStr.split(":").map(Number);
-    if (h < 24 && m < 60) deadlineSec = h * 3600 + m * 60;
-  }
-
-  let verdict = null;
-  let reason = null;
-  if (deadlineSec != null && shown.length) {
-    const reachable = shown.filter((c) =>
-      c.departures.some((d) => d.status !== "Not detected" && d.alight_at <= deadlineSec + 240)
-    );
-    const anyReachable = shown.filter((c) => c.departures.some((d) => d.alight_at <= deadlineSec + 240));
-    if (reachable.length) {
-      const c = reachable[0];
-      verdict = "Wait";
-      reason = `Route ${c.route_id} gets you there by ${c.departures.find((d) => d.alight_at <= deadlineSec + 240).alight_at_hm}, before your ${fmtHM(deadlineSec)} deadline.`;
-    } else if (anyReachable.length) {
-      const c = anyReachable[0];
-      verdict = "Consider Grab";
-      reason = `The timetable says Route ${c.route_id} arrives by ${c.departures[0].alight_at_hm}, but no live GPS backs it up — it could be a ghost bus.`;
-    } else {
-      verdict = "Consider Grab";
-      reason = `No direct route reaches ${stopInfo[to].name} by ${fmtHM(deadlineSec)} today.`;
-    }
-  } else if (!shown.length) {
-    verdict = "No direct bus found";
-    reason = "No single route serves both stops in this direction. Transfers are out of scope for Bas Hantu.";
-  }
+  const deadlineSec = parseDeadline(deadlineStr, nowSecOfDay);
+  const recommendation = !candidates.length
+    ? { verdict: "No direct bus found", reason: "No upcoming direct bus serves both stops in this direction." }
+    : deadlineSec != null || url.searchParams.has("preferred_route")
+      ? recommendBus(candidates, deadlineSec, nowSecOfDay, url.searchParams.get("preferred_route"))
+      : { verdict: null, reason: null };
 
   return Response.json({
     now_ts: nowSec,
     from: { stop_id: from, name: stopInfo[from].name },
     to: { stop_id: to, name: stopInfo[to].name },
     deadline: deadlineStr ?? null,
-    verdict,
-    reason,
-    routes: shown,
+    ...recommendation,
+    routes: showRecommended(candidates, recommendation.recommended_route_key),
     total_candidates: candidates.length,
     note: "Direct routes only (no transfers). Times are estimates; live status from the recorder.",
   });
@@ -401,22 +428,28 @@ export async function handlePlanCoords(request, env) {
     });
   }
 
-  // search all pickup x destination stop pairs (5x5 = 25 max)
+  // search all pickup x destination stop pairs (5x5 = 25 max).
+  // Each pickup stop is reachable at now + its access walk, so the
+  // search for that stop only accepts boardings from then on — this is
+  // what stops the walk leg being double-counted (a bus that departs
+  // the stop before the rider arrives there is not a candidate).
   const pickupById = Object.fromEntries(pickupStops.map((s) => [s.stop_id, s]));
   const destById = Object.fromEntries(destStops.map((s) => [s.stop_id, s]));
   let all = [];
   for (const p of pickupStops) {
     for (const d of destStops) {
       if (p.stop_id === d.stop_id) continue;
+      const minBoardAt = nowSecOfDay + p.walk_sec;
       const cands = await searchDirectRoutes(
-        env, p.stop_id, d.stop_id, cals, liveCats, nowSec, date, weekday, nowSecOfDay
+        env, p.stop_id, d.stop_id, cals, liveCats, nowSec, date, weekday, nowSecOfDay, minBoardAt
       );
       all = all.concat(cands);
     }
   }
 
   // dedupe by (route, board stop, alight stop) and rank by total time:
-  // walk to pickup + wait + ride + walk from alight stop
+  // wait (measured from arrival at the pickup stop, i.e. after the
+  // access walk) + ride + egress walk. Each walk leg counted once.
   const seen = new Set();
   const ranked = [];
   for (const c of all) {
@@ -426,59 +459,33 @@ export async function handlePlanCoords(request, env) {
     const dep = c.departures[0];
     const walkTo = pickupById[c.board_stop.stop_id]?.walk_min ?? 99;
     const walkFrom = destById[c.alight_stop.stop_id]?.walk_min ?? 99;
-    // total = walk to stop + wait until board + ride + walk from stop
-    const waitSec = Math.max(0, dep.board_at - nowSecOfDay);
-    const totalMin = walkTo + Math.round(waitSec / 60) +
-      Math.round((dep.alight_at - dep.board_at) / 60) + walkFrom;
-    ranked.push({ ...c, walk_to_min: walkTo, walk_from_min: walkFrom, total_min: totalMin });
+    const walkFromSec = destById[c.alight_stop.stop_id].walk_sec;
+    const arrivalSec = dep.alight_at + walkFromSec;
+    const totalMin = Math.round((arrivalSec - nowSecOfDay) / 60);
+    ranked.push({
+      ...c,
+      walk_to_min: walkTo,
+      walk_from_min: walkFrom,
+      total_min: totalMin,
+      arrival_sec: arrivalSec,
+      walk_from_sec: walkFromSec,
+    });
   }
-  ranked.sort((a, b) => a.total_min - b.total_min);
-  const shown = ranked.slice(0, 4);
-
-  // walk-only comparison: straight-line walk vs best bus door-to-door.
-  // If walking wins (or is within ~5 min), the UI must not present a
-  // green Wait verdict for a slower bus.
-  const walkOpt = compareWalkOption(
-    flat, flon, tlat, tlon,
-    shown.length ? shown[0].total_min : null
-  );
-
-  // deadline + verdict (door-to-door including walk legs)
-  let deadlineSec = null;
-  if (deadlineStr && /^\d{1,2}:\d{2}$/.test(deadlineStr)) {
-    const [h, m] = deadlineStr.split(":").map(Number);
-    if (h < 24 && m < 60) {
-      deadlineSec = h * 3600 + m * 60;
-      if (deadlineSec < nowSecOfDay - 600) deadlineSec += 86400;
-    }
-  }
-
-  let verdict = null;
-  let reason = null;
-  if (walkOpt.walking_faster) {
-    // walking wins or ties the best bus option: never a green Wait
-    verdict = "Consider walking";
-    reason = walkOpt.bus_min != null
-      ? `Walking may be faster: about ${walkOpt.walk_min} min (straight-line, approximate) vs the best bus at ${walkOpt.bus_min} min door-to-door.`
-      : walkOpt.walking_note;
-  } else if (deadlineSec != null && shown.length) {
-    const best = shown[0];
-    const arrival = nowSecOfDay + best.total_min * 60;
-    if (arrival <= deadlineSec + 240) {
-      verdict = "Wait";
-      reason = `Walk ${best.walk_to_min} min to ${best.board_stop.name}, Route ${best.route_id} arrives ${best.departures[0].board_at_hm}; door-to-door about ${best.total_min} min, before your ${fmtHM(deadlineSec)} deadline.`;
-    } else {
-      verdict = "Consider Grab";
-      reason = `Best bus option is door-to-door ${best.total_min} min (Route ${best.route_id} from ${best.board_stop.name}), arriving after your ${fmtHM(deadlineSec)} deadline.`;
-    }
-  } else if (!shown.length) {
-    // never a dead end: show the best partial option per the design
-    const bestPartial = pickupStops[0];
-    verdict = "Consider Grab";
-    reason = `No direct route found between stops near your points. Nearest pickup stop is ${bestPartial.name} (${bestPartial.dist_m} m away) — see its routes, or consider Grab.`;
+  ranked.sort((a, b) => a.arrival_sec - b.arrival_sec);
+  const walkOpt = compareWalkOption(flat, flon, tlat, tlon, ranked[0]?.total_min ?? null);
+  const deadlineSec = parseDeadline(deadlineStr, nowSecOfDay);
+  const walkOnTime = deadlineSec == null || nowSecOfDay + walkOpt.walk_min * 60 <= deadlineSec;
+  let recommendation;
+  if (walkOpt.walking_faster && walkOnTime) {
+    recommendation = { verdict: "Consider walking", reason: walkOpt.walking_note };
+  } else if (!ranked.length) {
+    const nearest = pickupStops[0];
+    recommendation = {
+      verdict: "Consider Grab",
+      reason: `No direct route found near your points. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away).`,
+    };
   } else {
-    verdict = "Wait";
-    reason = `Best option: walk ${shown[0].walk_to_min} min to ${shown[0].board_stop.name}, Route ${shown[0].route_id} at ${shown[0].departures[0].board_at_hm} — door-to-door about ${shown[0].total_min} min.`;
+    recommendation = recommendBus(ranked, deadlineSec, nowSecOfDay, url.searchParams.get("preferred_route"));
   }
 
   return Response.json({
@@ -486,10 +493,9 @@ export async function handlePlanCoords(request, env) {
     pickup: { stops: pickupStops },
     destination: { stops: destStops },
     deadline: deadlineStr ?? null,
-    verdict,
-    reason,
+    ...recommendation,
     walk: walkOpt,
-    routes: shown,
+    routes: showRecommended(ranked, recommendation.recommended_route_key),
     total_candidates: ranked.length,
     note: "Direct routes only (no transfers), searched across the 5 nearest pickup and destination stops. Walk distances/times are straight-line approximations (4.5 km/h). Times are estimates.",
   });

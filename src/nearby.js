@@ -61,14 +61,19 @@ export function snapToStops(lat, lon, stops, limit = 8) {
 /** The N nearest distinct stops regardless of ring (for pair search). */
 export function nearestStops(lat, lon, stops, n = 5) {
   return stops
-    .map((s) => ({
-      stop_id: s.stop_id,
-      name: s.name,
-      lat: s.lat,
-      lon: s.lon,
-      dist_m: Math.round(haversineM(lat, lon, s.lat, s.lon)),
-      walk_min: Math.max(1, Math.round(walkSec(haversineM(lat, lon, s.lat, s.lon)) / 60)),
-    }))
+    .map((s) => {
+      const d = haversineM(lat, lon, s.lat, s.lon);
+      const ws = walkSec(d);
+      return {
+        stop_id: s.stop_id,
+        name: s.name,
+        lat: s.lat,
+        lon: s.lon,
+        dist_m: Math.round(d),
+        walk_sec: ws, // precise walk time (seconds) for boarding cutoffs
+        walk_min: Math.max(1, Math.round(ws / 60)),
+      };
+    })
     .sort((a, b) => a.dist_m - b.dist_m)
     .slice(0, n);
 }

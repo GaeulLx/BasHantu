@@ -94,7 +94,7 @@ export function nextTrips(cfg, nowSec, n = 5) {
  * Find this trip's bus in the latest snapshot(s) of a feed category
  * (defaults to mrtfeeder — T815's feed). Returns { vehicle, snapshot_ts,
  * age } or null. Looks back up to 3 snapshots but only accepts a
- * sighting whose own timestamp is within 10 minutes.
+ * sighting whose own timestamp is less than 5 minutes old.
  */
 export async function findVehicle(db, tripId, nowSec, category = "rapid-bus-mrtfeeder") {
   const rows = await db
@@ -110,7 +110,7 @@ export async function findVehicle(db, tripId, nowSec, category = "rapid-bus-mrtf
     for (const v of vehicles) {
       if (v[1] !== tripId) continue;
       const age = nowSec - v[5];
-      if (age > 600) continue; // stale sighting, keep looking
+      if (!Number.isFinite(age) || age < 0 || age >= 300) continue; // stale sighting, keep looking
       return { vehicle: v, snapshot_ts: r.poll_ts, age };
     }
   }
@@ -166,7 +166,7 @@ export function projectOntoTrip(cfg, trip, vehicle) {
 export function statusFor(found, proj, snapshotInfo) {
   if (!snapshotInfo.hasRecentData) return "Insufficient data";
   if (!found) return "Not detected";
-  if (!proj) return "Detected";
+  if (!proj) return "Insufficient data";
   if (proj.delay_sec > 300) return "Delayed";
   return "Detected";
 }
@@ -188,7 +188,7 @@ export async function handleT815(request, env) {
   const lastOk = await env.DB.prepare(
     `SELECT MAX(poll_ts) AS t FROM polls WHERE category = 'rapid-bus-mrtfeeder' AND ok = 1`
   ).first();
-  const hasRecentData = lastOk && lastOk.t && nowSec - lastOk.t < 300;
+  const hasRecentData = lastOk && lastOk.t && lastOk.t <= nowSec && nowSec - lastOk.t < 300;
 
   // Fetch more than needed: trips whose live bus has already passed KK10
   // (a delayed running bus whose scheduled time was minutes ago) must be
@@ -203,7 +203,7 @@ export async function handleT815(request, env) {
     const eta_kk10 = proj && !proj.passed_kk10 && proj.delay_sec
       ? t.sched_arrive_kk10 + proj.delay_sec
       : t.sched_arrive_kk10;
-    const passedKk10 = proj ? proj.passed_kk10 : false;
+    const passedKk10 = hasRecentData && proj?.passed_kk10;
     // A bus that already passed KK10 cannot be boarded; drop it from the
     // next-buses list (the design says "if the live bus has already passed
     // KK10, say so" — it appears in the list only if still boardable).
@@ -216,6 +216,8 @@ export async function handleT815(request, env) {
       sched_arrive_phileo_hm: fmtHM(t.sched_arrive_phileo),
       eta_arrive_kk10_hm: fmtHM(eta_kk10),
       status,
+      board_at: eta_kk10,
+      arrival_at: t.sched_arrive_phileo + (proj?.delay_sec ?? 0),
       delay_min: proj ? Math.round(proj.delay_sec / 60) : null,
       passed_kk10: false,
       bus_near: proj ? proj.near_stop : null,
@@ -247,26 +249,21 @@ export async function handleT815(request, env) {
   const dateNow = malaysiaDateParts(nowSec).date;
   const timetableExpired = dateNow > calEnd;
 
-  // verdict: if any trip (Detected or Delayed) reaches Phileo by deadline -> Wait
+  // verdict: if any GPS-backed trip reaches Phileo by the deadline -> Wait.
+  // No leeway: a bus arriving after the deadline does not earn a Wait,
+  // and without live GPS the timetable alone never gets a confident Wait.
   let verdict, reason;
   const best = detailed.find(
     (t) =>
       (t.status === "Detected" || t.status === "Delayed") &&
-      deadlineValid &&
-      (t.status === "Delayed"
-        ? t.sched_arrive_phileo + (t.delay_min || 0) * 60
-        : t.sched_arrive_phileo) <= deadlineSec + 240 // 4 min buffer at MRT
+      deadlineValid && t.board_at >= nowSecOfDay && t.arrival_at <= deadlineSec
   );
   if (!deadlineValid) {
     verdict = "Enter a deadline to get a verdict";
     reason = "Showing next scheduled trips without a deadline.";
   } else if (best) {
     verdict = "Wait";
-    reason = `${best.status === "Delayed" ? "A delayed" : "The next"} bus should get you to Phileo by ${fmtHM(
-      best.status === "Delayed"
-        ? best.sched_arrive_phileo + (best.delay_min || 0) * 60
-        : best.sched_arrive_phileo
-    )}, before your ${fmtHM(deadlineSec)} deadline.`;
+    reason = `The bus is estimated to reach Phileo around ${fmtHM(best.arrival_at)}, due by ${fmtHM(deadlineSec)}.`;
   } else if (detailed.length === 0) {
     if (timetableExpired) {
       verdict = "Timetable data expired";
@@ -307,6 +304,7 @@ export async function handleT815(request, env) {
     verdict,
     reason,
     trips: detailed,
+    stop_options: cfg.stops.map(({ stop_id, name }) => ({ stop_id, name })),
     data: {
       live_source: "D1 poll_snapshots (recorder)",
       timetable_updated_ts: cfgRow.updated_ts,
