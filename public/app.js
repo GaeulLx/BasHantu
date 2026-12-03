@@ -298,8 +298,14 @@ async function loadFare() {
       `${d.fare.profile.label} · ${d.fare.basis} · ${d.fare.payment}`;
     document.getElementById("f-saved").textContent =
       d.fare.saved > 0 ? `Saves RM ${d.fare.saved.toFixed(2)} vs normal fare` : "";
-    document.getElementById("f-src").textContent =
-      `Estimate — check Rapid KL for official fares · checked ${d.fare.last_checked} · mrt.com.my`;
+    const isOfficial = d.fare.verification === "official";
+    document.getElementById("f-src").innerHTML =
+      (isOfficial
+        ? '<span class="vbadge v-official">✓ Official</span>'
+        : '<span class="vbadge v-unverified">Unverified</span>') +
+      (d.fare.normal_fare_note ? " " + esc(d.fare.normal_fare_note) : "") +
+      ` Last checked ${esc(d.fare.last_checked)} · mrt.com/myrapid` +
+      (isOfficial ? "" : " — figure from a 2 Dec check; source page unreachable today.");
     document.getElementById("record-q").textContent =
       `Your estimated fare is RM ${d.fare.amount.toFixed(2)}. Record this expense?`;
     bar.classList.remove("hidden");
