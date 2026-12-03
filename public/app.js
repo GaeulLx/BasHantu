@@ -694,14 +694,9 @@ function renderPlan(d, vEl, rEl, sEl) {
         </div>
         ${seqParts.length ? sequenceLine(seqParts) : ""}
         <div class="mode-row">${modes || ""}</div>
-        <div class="manual-actions">
-          <a class="ghostb sm manual-check" href="${esc((ms.links || [])[0]?.url ?? "#")}" rel="noopener">
-            <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> Check shuttle times
-          </a>
-        </div>
         ${hasDetail ? `
         <details class="disclose">
-          <summary>Steps and official info</summary>
+          <summary>Steps and shuttle info</summary>
           <div class="deps">${steps}</div>
           ${links ? `<div class="manual-links">${links}</div>` : ""}
           <div class="t-detail">${esc(ms.note ?? "")}</div>
@@ -722,8 +717,12 @@ function renderPlan(d, vEl, rEl, sEl) {
       ? `Walking is about ${esc(d.walk.walk_min)} min (${esc(d.walk.walk_dist_m)} m straight-line, approximate).`
       : "";
     // partial shuttle hint kept in the disclosure even with no nearby stops
-    const hint = (d.shuttle_guidance || []).map((g) =>
-      `<div class="dep"><span class="dep-arr">${esc(g.label)} — ${esc(g.via)}. <a href="${esc(g.links?.[0]?.url ?? "#")}" rel="noopener">${esc(g.links?.[0]?.text ?? "official info")}</a></span></div>`).join("");
+    const hint = (d.shuttle_guidance || []).map((g) => {
+      const link = g.central_page
+        ? ` <a href="${esc(g.central_page.url)}" rel="noopener">${esc(g.central_page.text)}</a>`
+        : "";
+      return `<div class="dep"><span class="dep-arr">${esc(g.label)} — ${esc(g.via)}.${link}</span></div>`;
+    }).join("");
     const nearSections =
       (d.pickup?.stops?.length ? `<div class="nk">Near pickup</div><ul class="near-list">${nearList(d.pickup.stops)}</ul>` : "") +
       (d.destination?.stops?.length ? `<div class="nk">Near destination</div><ul class="near-list">${nearList(d.destination.stops)}</ul>` : "");

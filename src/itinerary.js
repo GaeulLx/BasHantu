@@ -236,13 +236,20 @@ function fmtHm(sec) {
  * KK5/KK8/KK10 college area — independent of any timed itinerary.
  * Sourced from university pages, not GTFS; KK8 has no GTFS stop.
  */
+// Verified sources (checked this release):
+// - jhb.um.edu.my/transport (UM Estates/JHB, the central transport page)
+//   links a "Shuttle bus schedule" PDF explicitly dated 2024
+//   (img/Pengangkutan/Oct.24/JADUAL%20SHUTTLE%202024.pdf) — UM-Central
+//   departures, not stop-specific, not current.
+// - engine.um.edu.my/getting-here names the routes (Shuttle B via KK5;
+//   Shuttle A via KK8/10) but is a faculty page, not a schedule source.
+// => No verified current stop-specific timetable exists. Plan therefore
+// shows a plain service note with only the central official page; no
+// times, cost, ETA, or faculty/PDF links.
 export const UM_SHUTTLE_GUIDANCE = {
   label: "UM campus shuttle (guidance only)",
-  links: [
-    { text: "Faculty of Engineering — getting here", url: "https://engine.um.edu.my/getting-here" },
-    { text: "UM JHB transport page", url: "https://jhb.um.edu.my/transport" },
-  ],
-  disclaimer: "Shuttle routes come from university pages, not the GTFS feed. The published timetable (2024) covers UM Central departures only and is not stop-specific or current. Check operating status and times with UM — BasHantu shows no shuttle times, cost, or live data.",
+  central_page: { text: "UM transport info (JHB)", url: "https://jhb.um.edu.my/transport" },
+  service_note: "UM runs campus shuttles; schedules are published by UM and were last dated 2024. BasHantu has no verified current stop-specific times — check with UM before relying on the shuttle.",
   proximity_m: CORRIDOR_MAX_WALK_M,
 };
 
@@ -267,8 +274,8 @@ export function shuttleGuidanceForOrigin(flat, flon) {
         via: "reported to serve the KK8/KK10 area. KK8 (Kinabalu Residential College) is a campus landmark at approximately this location — it has no stop in the GTFS feed, so no boarding point is claimed",
         walk_m: m,
         landmark_source: KK8_LANDMARK.source,
-        links: UM_SHUTTLE_GUIDANCE.links,
-        disclaimer: UM_SHUTTLE_GUIDANCE.disclaimer,
+        central_page: UM_SHUTTLE_GUIDANCE.central_page,
+        service_note: UM_SHUTTLE_GUIDANCE.service_note,
       };
     }
     return null;
@@ -277,8 +284,8 @@ export function shuttleGuidanceForOrigin(flat, flon) {
     label: `UM campus shuttle (guidance only): Shuttle ${best.shuttle}`,
     via: `reported to serve ${best.name} (${best.walk_m} m away)`,
     walk_m: best.walk_m,
-    links: UM_SHUTTLE_GUIDANCE.links,
-    disclaimer: UM_SHUTTLE_GUIDANCE.disclaimer,
+    central_page: UM_SHUTTLE_GUIDANCE.central_page,
+    service_note: UM_SHUTTLE_GUIDANCE.service_note,
   };
 }
 
@@ -312,7 +319,7 @@ export function manualMidvalleySequence(guidance) {
       "Board T789 to LRT Universiti (Timur); scheduled times appear above when the timetable offers them.",
       "Change to T788 at the same stop and ride to Mid Valley.",
     ],
-    links: guidance.links ?? [],
+    links: guidance.central_page ? [guidance.central_page] : [],
     fully_timed: false,
     note: "Manual guidance: the shuttle leg has no published stop-specific times, so no end-to-end ETA is shown. Verify each leg before travelling.",
   };

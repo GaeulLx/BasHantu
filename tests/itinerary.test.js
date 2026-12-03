@@ -276,7 +276,9 @@ test("shuttle guidance: KK5 origin maps to Shuttle B (verified GTFS stop)", () =
   assert.ok(g);
   assert.match(g.label, /Shuttle B/);
   assert.match(g.via, /KELIMA/);
-  assert.match(g.disclaimer, /no shuttle times|no shuttle times, cost/i);
+  assert.match(g.service_note, /last dated 2024/);
+  assert.equal(g.central_page.url, "https://jhb.um.edu.my/transport");
+  assert.ok(!g.links && !g.disclaimer, "old link/disclaimer fields gone");
 });
 
 test("shuttle guidance: KK10 origin maps to Shuttle A", () => {

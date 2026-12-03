@@ -273,9 +273,6 @@ button:disabled { cursor: default; }
 .mode-chip .icon { width: 14px; height: 14px; color: var(--accent); }
 .trip.manual .dep-arr { margin-left: 0; color: var(--text); font-size: .76rem; line-height: 1.5; }
 .manual-actions { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.manual-check { text-decoration: none; color: var(--accent); border-color: var(--accent); }
-.manual-check:hover { color: var(--accent); border-color: var(--accent); }
-.manual-check .icon { width: 14px; height: 14px; }
 .manual-links { font-size: .7rem; }
 .manual-links a { color: var(--text-dim); text-decoration: underline; text-underline-offset: 2px; }
 .manual-links a:hover { color: var(--text); }

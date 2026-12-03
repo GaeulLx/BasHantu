@@ -61,7 +61,7 @@ const scenarios = {
     pickup: KK5, destination: SENTRAL, routes: [], itineraries: [], manual_sequence: null,
     shuttle_guidance: [{ label: "UM campus shuttle (guidance only): Shuttle B",
       via: "reported to serve KOLEJ KEDIAMAN KELIMA (KK5) (0 m away)",
-      links: [{ text: "Faculty of Engineering — getting here", url: "https://engine.um.edu.my/getting-here" }] }],
+      central_page: { text: "UM transport info (JHB)", url: "https://jhb.um.edu.my/transport" } }],
     walk: { walk_min: 47, walk_dist_m: 3520, bus_min: null, walking_faster: false, walking_note: null },
   },
   "KK5 -> Mid Valley (no direct, manual sequence present)": {
@@ -72,7 +72,7 @@ const scenarios = {
     manual_sequence: { label: "Via UM shuttle", summary: "Campus shuttle + T789 + T788 to Mid Valley",
       modes: [{mode:"shuttle",label:"UM campus shuttle"},{mode:"walk",label:"Walk"},{mode:"bus",label:"Bus T789"},{mode:"transfer",label:"Transfer"},{mode:"bus",label:"Bus T788"}],
       steps: ["Check the UM campus shuttle is running today.", "Take the shuttle toward the campus hub."],
-      links: [{ text: "Faculty of Engineering — getting here", url: "https://engine.um.edu.my/getting-here" }],
+      central_page: { text: "UM transport info (JHB)", url: "https://jhb.um.edu.my/transport" },
       fully_timed: false, note: "Manual guidance." },
     shuttle_guidance: [], walk: { walk_min: 40, walk_dist_m: 3000, bus_min: null, walking_faster: false, walking_note: null },
   },
@@ -106,8 +106,8 @@ for (const [name, d] of Object.entries(scenarios)) {
   } else if (d.manual_sequence) {
     has(/No transit route found/, false, "no no-route card when manual option exists");
     has(/Via UM shuttle/);
-    has(/mode-chip/); has(/Check shuttle times/);
-    has(/details class="disclose"/); has(/Steps and official info/);
+    has(/mode-chip/); has(/Check shuttle times/, false, "no times action");
+    has(/details class="disclose"/); has(/Steps and shuttle info/);
     has(/Consider Grab/i, false, "manual option suppresses Grab");
   } else if (d.walk?.walking_faster) {
     has(/Walking is likely fastest/);
@@ -119,7 +119,8 @@ for (const [name, d] of Object.entries(scenarios)) {
     has(/No transit route found/);
     has(/Consider Grab for this journey\./);
     has(/Shuttle info/); has(/KL SENTRAL/); has(/KOLEJ KEDIAMAN KELIMA/);
-    has(/Shuttle info/); has(/engine\.um\.edu\.my/);
+    has(/Shuttle info/); has(/jhb\.um\.edu\.my\/transport/);
+    has(/engine\.um\.edu\.my/, false, "no faculty link anywhere");
     has(/No transit route found[\s\S]*No transit route found/, false, "no duplicate verdict");
     has(/no bus reaches/i, false, "no duplicated backend reason paragraph");
   }
@@ -166,4 +167,55 @@ for (const [name, d] of Object.entries(scenarios)) {
 }
 test("rendered fixtures: compact card, disclosure, walk/manual/error states", () => {
   assert.equal(fails, 0, `${fails} semantic check(s) failed`);
+});
+
+// --- generic mode icons on other real combinations (non-KK5, non-Mid Valley) ---
+test("sequence: other real combos render generic icons from data only", () => {
+  const js = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  // KK10 (12000801) -> KL Sentral: direct route on another origin
+  // (route_keys come from stops_static; shape mirrors real /api/plan)
+  const directKK10 = {
+    verdict: "Wait", reason: "Route T815 boards.",
+    pickup: { stops: [{ stop_id: "12000801", name: "KOLEJ KEDIAMAN KESEPULUH", dist_m: 0, walk_min: 1, walk_sec: 30 }] },
+    destination: { stops: [{ stop_id: "1001511", name: "KL SENTRAL", dist_m: 400, walk_min: 6, walk_sec: 336 }] },
+    routes: [{ route_key: "rapid-bus-kl|T789", route_id: "T789", name: "n",
+      board_stop: { stop_id: "12000801", name: "KOLEJ KEDIAMAN KESEPULUH" },
+      alight_stop: { stop_id: "1001511", name: "KL SENTRAL" },
+      walk_to_min: 4, departures: [{ trip_id: "t", board_at: 36000, board_at_hm: "10:00",
+        alight_at: 37200, alight_at_hm: "10:20", status: "Not detected" }] }],
+    itineraries: [], manual_sequence: null, shuttle_guidance: [],
+    walk: { walk_min: 60, walk_dist_m: 4500, bus_min: null, walking_faster: false, walking_note: null },
+  };
+  run(`renderPlan(${JSON.stringify(directKK10)}, document.getElementById("plan-verdict"), document.getElementById("plan-results"), document.getElementById("plan-status"))`);
+  let html = elements["plan-results"].innerHTML;
+  assert.match(html, /seq-line/, "KK10 direct renders sequence");
+  assert.match(html, /aria-label="Walk 4 min"/, "walk minutes from data");
+  assert.match(html, /aria-label="Bus T789"/);
+  assert.ok(!/i-ghost/.test(html.split("seq-line")[1].split("</div>")[0]), "no shuttle icon on a plain bus route");
+  assert.ok(!/Rail|rail/.test(html), "no invented rail");
+
+  // non-UM origin (Mid Valley -> KL Sentral): no shuttle guidance applies
+  const midvalley = {
+    verdict: "Consider Grab", reason: "No transit route found — consider Grab.",
+    pickup: { stops: [{ stop_id: "1002029", name: "KL2147 MIDVALLEY NORTH COURT", dist_m: 0, walk_min: 1, walk_sec: 30 }] },
+    destination: { stops: [{ stop_id: "1001511", name: "KL SENTRAL", dist_m: 300, walk_min: 5, walk_sec: 280 }] },
+    routes: [], itineraries: [], manual_sequence: null, shuttle_guidance: [],
+    walk: { walk_min: 9, walk_dist_m: 680, bus_min: null, walking_faster: true, walking_note: "Walking may be faster: about 9 min." },
+  };
+  elements["plan-results"].innerHTML = "";
+  run(`renderPlan(${JSON.stringify(midvalley)}, document.getElementById("plan-verdict"), document.getElementById("plan-results"), document.getElementById("plan-status"))`);
+  html = elements["plan-results"].innerHTML;
+  assert.match(html, /Walking is likely fastest/, "walk win on non-UM origin");
+  assert.ok(!/shuttle/i.test(html), "no shuttle hint outside UM area");
+  assert.ok(!/Grab/i.test(html), "walk win suppresses Grab");
+
+  // shuttle eligibility audit in source: guidance is origin-proximity to
+  // verified KK5/KK10 stops + KK8 landmark only
+  const src = readFileSync(new URL("../src/itinerary.js", import.meta.url), "utf8");
+  assert.match(src, /12000799/, "KK5 stop id");
+  assert.match(src, /12000801/, "KK10 stop id");
+  assert.match(src, /KK8_LANDMARK/, "KK8 landmark");
+  // Shuttle A per faculty page covers KK8/10; Shuttle B covers KK5 —
+  // mapping is explicit in UM_COLLEGE_STOPS
+  assert.match(src, /shuttle: "B"/); assert.match(src, /shuttle: "A"/);
 });
