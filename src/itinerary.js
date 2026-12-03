@@ -292,15 +292,29 @@ export function shuttleGuidanceForOrigin(flat, flon) {
  */
 export function manualMidvalleySequence(guidance) {
   if (!guidance) return null;
+  const shuttleName = guidance.label.replace(/^.*: /, "");
   return {
-    label: "Optional manual route to check",
-    steps: [
-      `UM campus shuttle (guidance: ${guidance.label.replace(/^.*: /, "")}) toward the campus hub — check current shuttle status with UM.`,
-      `Walk to a verified T789 stop (Perpustakaan UM / Dewan Tunku Canselor / PASUM, all on route T789's campus loop).`,
-      `T789 to LRT Universiti (Timur), then T788 to Mid Valley — subject to the GTFS timetables; see the scheduled itinerary above when one is offered.`,
+    label: "Via UM shuttle",
+    summary: "Campus shuttle + T789 + T788 to Mid Valley",
+    // structured modes so the UI can render mode icons + labels without
+    // parsing prose; no times, no cost — the shuttle leg is untimed
+    modes: [
+      { mode: "shuttle", label: "UM campus shuttle", detail: `${shuttleName} toward the campus hub — operating status must be checked with UM` },
+      { mode: "walk", label: "Walk", detail: "To a verified T789 stop: Perpustakaan UM / Dewan Tunku Canselor / PASUM (T789 campus loop)" },
+      { mode: "bus", label: "Bus T789", detail: "To LRT Universiti (Timur) — scheduled times from the GTFS feed when offered above" },
+      { mode: "transfer", label: "Transfer", detail: "Same-stop change to T788" },
+      { mode: "bus", label: "Bus T788", detail: "To Mid Valley — scheduled times from the GTFS feed when offered above" },
     ],
+    steps: [
+      "Check the UM campus shuttle is running today (status and times are published by UM, not by BasHantu).",
+      "Take the shuttle toward the campus hub.",
+      "Walk to a verified T789 stop: Perpustakaan UM, Dewan Tunku Canselor, or PASUM.",
+      "Board T789 to LRT Universiti (Timur); scheduled times appear above when the timetable offers them.",
+      "Change to T788 at the same stop and ride to Mid Valley.",
+    ],
+    links: guidance.links ?? [],
     fully_timed: false,
-    note: "This sequence is manual guidance: the shuttle leg has no published stop-specific times, so no end-to-end ETA is shown. Verify each leg before travelling.",
+    note: "Manual guidance: the shuttle leg has no published stop-specific times, so no end-to-end ETA is shown. Verify each leg before travelling.",
   };
 }
 

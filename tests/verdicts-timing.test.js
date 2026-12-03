@@ -83,7 +83,8 @@ function route(id, board, alight, status, walkFrom = 0) {
 test("verdicts: exact deadline includes the exit walk", () => {
   const routes = [route("A", 29400, 29940, "Detected", 60)];
   assert.equal(recommendBus(routes, 30000, 28800).verdict, "Wait");
-  assert.equal(recommendBus(routes, 29999, 28800).verdict, "Consider Grab");
+  // deadline miss with a GPS-backed route is an honest miss, not Grab
+  assert.equal(recommendBus(routes, 29999, 28800).verdict, "Missed deadline");
 });
 
 test("verdicts: stale GPS never earns Wait even without a deadline", () => {

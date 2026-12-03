@@ -255,17 +255,26 @@ export function recommendBus(routes, deadline, now, preferredRoute) {
   }
   const scheduled = onTime[0];
   if (scheduled) {
+    // scheduled-but-unconfirmed departures are still real transit:
+    // never labeled Grab, whether GPS is stale or merely absent
     const unavailable = onTime.every(({ departure }) => departure.status === "Insufficient data");
     return {
-      verdict: unavailable ? "Live data unavailable — timetable only" : deadline == null ? "Scheduled option" : "Consider Grab",
+      verdict: unavailable ? "Live data unavailable — timetable only" : deadline == null ? "Scheduled option" : "Not detected — timetable only",
       reason: `Timetable: Route ${scheduled.route.route_id} arrives around ${fmtHM(scheduled.arrival)}. Live GPS does not confirm this departure.`,
     };
   }
+  if (options.length) {
+    // transit exists but misses the deadline (or later legs remain
+    // boardable): honest miss, not Grab
+    return {
+      verdict: "Missed deadline",
+      reason: `No bus is scheduled to arrive by ${fmtHM(deadline)}. The next option boards ${options[0].departure.board_at_hm} — see options below, or take Grab if they don't work.`,
+    };
+  }
+  // genuinely nothing: the only honest Grab fallback
   return {
     verdict: "Consider Grab",
-    reason: options.length
-      ? `No boardable direct bus is scheduled to arrive by ${fmtHM(deadline)}.`
-      : "No upcoming direct bus was found.",
+    reason: "No upcoming direct bus was found.",
   };
 }
 
@@ -419,15 +428,24 @@ export async function handlePlanCoords(request, env) {
   const destStops = await stopsNear(tlat, tlon);
 
   if (!pickupStops.length || !destStops.length) {
+    // no snap is not a verdict by itself: a short trip is still walkable,
+    // and distant points get the honest Grab fallback (no ETA/price)
+    const walkOpt0 = compareWalkOption(flat, flon, tlat, tlon, null);
+    const shortWalkable = walkOpt0.walking_faster;
+    const noPickup = !pickupStops.length;
     return Response.json({
       now_ts: nowSec,
-      pickup: { stops: pickupStops, note: pickupStops.length ? null : "No stop within 1.2 km of pickup." },
+      pickup: { stops: pickupStops, note: noPickup ? "No stop within 1.2 km of pickup." : null },
       destination: { stops: destStops, note: destStops.length ? null : "No stop within 1.2 km of destination." },
       routes: [],
-      verdict: "No bus stop nearby",
-      reason: !pickupStops.length
-        ? "No bus stop within 1.2 km of your starting point."
-        : "No bus stop within 1.2 km of your destination.",
+      verdict: shortWalkable ? "Consider walking" : "Consider Grab",
+      reason: shortWalkable
+        ? walkOpt0.walking_note
+        : (noPickup
+            ? "No bus stop within 1.2 km of your starting point."
+            : "No bus stop within 1.2 km of your destination.")
+          + " Consider Grab for this journey.",
+      walk: walkOpt0,
       note: "Direct routes only (no transfers). Walk distances/times are straight-line approximations.",
     });
   }
@@ -522,17 +540,28 @@ export async function handlePlanCoords(request, env) {
     recommendation = { verdict: "Consider walking", reason: walkOpt.walking_note };
   } else if (!ranked.length && !itineraries.length) {
     const nearest = pickupStops[0];
-    if (shuttleGuidance.length) {
-      // manual campus shuttle option exists: keep the headline public-
-      // transport oriented, Grab stays as a trailing fallback
+    // applicable complete guidance = a manual sequence actually shaped
+    // for this destination (manual_sequence), not a mere shuttle hint
+    const hasApplicableGuidance = Boolean(manualSequence);
+    if (hasApplicableGuidance) {
+      // real alternative journey card exists: headline stays PT, no Grab
       recommendation = {
         verdict: "Check campus shuttle options",
-        reason: `No timed public transport found for this journey. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away). ${shuttleGuidance[0].label} is listed for your start area — see the manual option below and check operating status with UM.`,
+        reason: `No timed public transport found for this journey. See the "Via UM shuttle" option below — verify each leg, starting with shuttle operating status via its official link. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away).`,
+        recommended_itinerary: manualSequence.label,
+      };
+    } else if (shuttleGuidance.length) {
+      // shuttle hint applies to the origin area but there is no way to
+      // reach this destination by it: keep the hint, Grab stays honest
+      recommendation = {
+        verdict: "Consider Grab",
+        reason: `No direct route found near your points. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away). ${shuttleGuidance[0].label} serves your start area but does not reach this destination — consider Grab.`,
+        shuttle_hint: shuttleGuidance[0],
       };
     } else {
       recommendation = {
-        verdict: "No timed public transport found",
-        reason: `No direct route found near your points. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away) — see its routes, or consider Grab.`,
+        verdict: "Consider Grab",
+        reason: `No direct route or timed public transport found for this journey. The nearest pickup stop is ${nearest.name} (${nearest.dist_m} m away) — see its routes for scheduled service.`,
       };
     }
   } else if (!ranked.length && itineraries.length) {

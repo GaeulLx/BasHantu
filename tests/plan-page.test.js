@@ -162,7 +162,10 @@ test("CASE C (post-fix, fixture): >1.2km destination gets an explicit explanatio
   const d = loadFixture("kk10-nowhere.json");
   const out = await renderPlanInto(d);
   assertNeverDeadEnd(out, "case C");
-  assert.match(out.verdict, /No bus stop nearby|Consider Grab/);
+  // distant valid coords: honest Grab fallback (no ETA/price); a nearby
+  // short trip would instead say Consider walking
+  assert.equal(out.verdict, "Consider Grab");
+  assert.ok(!/RM\s*\d|\b\d+\s*min\b/.test(out.reason || ""), "no ETA/price for Grab");
   assert.match(out.reason || "", re12km);
 });
 

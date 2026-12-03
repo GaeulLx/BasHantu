@@ -3,96 +3,203 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1220">
-<title>Bas Hantu — T815 KK10 → Phileo</title>
+<meta name="theme-color" content="#111310">
+<title>Bas Hantu — night transit</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/vendor/leaflet.css">
 </head>
 <body>
-<header>
-  <div class="brand">👻 Bas Hantu</div>
-  <div class="tagline">Ordinary apps tell you where the bus is. Bas Hantu tells you what to do about it.</div>
+<!-- inline SVG icon library: thin 20px outline geometry, currentColor.
+     Referenced via <svg class="icon"><use href="#i-…"/></svg>. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-bus" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3.5" y="3" width="13" height="11" rx="2"/>
+      <path d="M3.5 9h13M7 3v6M13 3v6"/>
+      <path d="M6 17h2M12 17h2"/>
+      <path d="M5 14v3M15 14v3"/>
+    </symbol>
+    <symbol id="i-ghost" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 17v-8a6 6 0 0 1 12 0v8l-2-1.6-2 1.6-2-1.6-2 1.6z"/>
+      <circle cx="8" cy="8.4" r=".9" fill="currentColor" stroke="none"/>
+      <circle cx="12" cy="8.4" r=".9" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-wallet" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="5" width="14" height="11" rx="2"/>
+      <path d="M3 8h14M13 12h2"/>
+    </symbol>
+    <symbol id="i-gear" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10" cy="10" r="2.4"/>
+      <path d="M10 3v2.2M10 14.8V17M3 10h2.2M14.8 10H17M5.05 5.05l1.56 1.56M13.39 13.39l1.56 1.56M14.95 5.05l-1.56 1.56M6.61 13.39l-1.56 1.56"/>
+    </symbol>
+    <symbol id="i-pin" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10 17.5s5.5-5.1 5.5-9A5.5 5.5 0 0 0 4.5 8.5c0 3.9 5.5 9 5.5 9z"/>
+      <circle cx="10" cy="8.5" r="1.8"/>
+    </symbol>
+    <symbol id="i-locate" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10" cy="10" r="5.5"/>
+      <circle cx="10" cy="10" r="1.6" fill="currentColor" stroke="none"/>
+      <path d="M10 1.5v2.5M10 16v2.5M1.5 10H4M16 10h2.5"/>
+    </symbol>
+    <symbol id="i-swap" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6.5 17V4.5M6.5 4.5L3.8 7.2M6.5 4.5l2.7 2.7"/>
+      <path d="M13.5 3v12.5M13.5 15.5l-2.7-2.7M13.5 15.5l2.7-2.7"/>
+    </symbol>
+    <symbol id="i-star" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+      <path d="M10 3l2.06 4.42 4.84.6-3.57 3.32.94 4.78L10 13.7l-4.27 2.42.94-4.78L3.1 8.02l4.84-.6z"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3.5 10h13M12.5 6l4 4-4 4"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+      <path d="M5 5l10 10M15 5L5 15"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+      <circle cx="10" cy="10" r="7"/>
+      <path d="M10 6v4.2l2.8 1.6"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 10.5l4 4 8-9"/>
+    </symbol>
+    <symbol id="i-walk" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10.5" cy="3.2" r="1.6"/>
+      <path d="M9.5 6l-1.2 4.5 2.4 2.2.6 4.3M8.3 10.5l-2.6 3-1.2 3M10.7 8.7l2.3 2 2.5 1"/>
+    </symbol>
+    <symbol id="i-transfer" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 7h9M13 7l-2.5-2.5M13 7l-2.5 2.5"/>
+      <path d="M16 13H7M7 13l2.5-2.5M7 13l2.5 2.5"/>
+    </symbol>
+    <symbol id="i-map" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 5.5l4.7-2 4.6 2 4.7-2v11l-4.7 2-4.6-2-4.7 2z"/>
+      <path d="M7.7 3.5v11M12.3 5.5v11"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="site-header">
+  <div class="brand">
+    <!-- original two-color mark: abstract ghost within a bus signal frame -->
+    <svg class="mark" viewBox="0 0 28 28" role="img" aria-label="Bas Hantu wordmark" focusable="false">
+      <rect x="1.5" y="1.5" width="25" height="25" rx="7" fill="none" stroke="#D9EB83" stroke-width="1.6"/>
+      <path d="M8.6 21v-6.8a5.4 5.4 0 0 1 10.8 0V21l-1.8-1.4L15.8 21l-1.8-1.4L12.2 21z" fill="none" stroke="#D9EB83" stroke-width="1.5" stroke-linejoin="round"/>
+      <circle cx="11.6" cy="13" r="1.1" fill="#D9EB83"/>
+      <circle cx="16.4" cy="13" r="1.1" fill="#D9EB83"/>
+      <path d="M7 24.2h4.4M12.9 24.2h3.1M17.5 24.2h3.5" stroke="#6B6E5E" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>
+    <span class="brand-name">Bas Hantu</span>
+  </div>
+  <p class="tagline">Ghost-bus watch for Rapid KL feeder buses.</p>
 </header>
 
 <main>
   <!-- ============ HOME ============ -->
   <section id="view-home" class="view">
-    <!-- favorite start: browser-local, replaces the old hardcoded
-         T815 quicktrip (dead whenever the selected From differed) -->
-    <div class="quicktrip card favcard" id="favcard">
-      <div class="fav-top">
-        <div class="fav-label">Favorite start</div>
-        <button class="ghostb sm" id="fav-edit" onclick="editFavoriteStart()">Edit</button>
-      </div>
-      <div class="fav-main" id="fav-main" onclick="useFavoriteStart()" role="button" tabindex="0" aria-label="Fill From with your favorite start">
-        <div class="qt-text"><span id="fav-name">Not set</span><span class="qt-sub" id="fav-sub">Tap Save start after picking a From below</span></div>
-        <span class="qt-arrow">→</span>
-      </div>
-      <div class="fav-editor hidden" id="fav-editor">
-        <label for="fav-input">Favorite start — search a place or stop</label>
-        <div class="stopfield">
-          <input id="fav-input" type="text" placeholder="e.g. KK10, KK5 (Kolej Kediaman Kelima), Mid Valley…" autocomplete="off">
-          <div class="ac hidden" id="fav-ac"></div>
+    <div class="plan-layout">
+      <div class="plan-side">
+        <!-- favorite start: browser-local, one tap fills From -->
+        <div class="quicktrip card favcard" id="favcard">
+          <div class="fav-top">
+            <div class="fav-label">Favorite start</div>
+            <button class="ghostb sm" id="fav-edit" onclick="editFavoriteStart()">Edit</button>
+          </div>
+          <div class="fav-main" id="fav-main" onclick="useFavoriteStart()" role="button" tabindex="0" aria-label="Fill From with your favorite start">
+            <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>
+            <div class="qt-text"><span id="fav-name">Not set</span><span class="qt-sub" id="fav-sub">Tap Save start after picking a From below</span></div>
+            <svg class="icon qt-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </div>
+          <div class="fav-editor hidden" id="fav-editor">
+            <label for="fav-input">Favorite start — search a place or stop</label>
+            <div class="stopfield">
+              <input id="fav-input" type="text" placeholder="e.g. KK10, KK5 (Kolej Kediaman Kelima), Mid Valley…" autocomplete="off">
+              <div class="ac hidden" id="fav-ac"></div>
+            </div>
+            <div class="row">
+              <button class="primary sm" onclick="saveFavoriteStart()">Save</button>
+              <button class="danger-outline sm" onclick="clearFavoriteStart()">Clear</button>
+            </div>
+          </div>
         </div>
-        <div class="row">
-          <button class="primary sm" onclick="saveFavoriteStart()">Save</button>
-          <button class="danger-outline sm" onclick="clearFavoriteStart()">Clear</button>
-        </div>
-      </div>
-    </div>
 
-    <h2>Plan a journey</h2>
-    <div class="card planbox">
-      <div class="row endpoints">
-        <label for="from-input">Where from?</label>
-        <span>
-          <button class="ghostb sm" id="save-start-btn" onclick="saveStartFromSelection()" title="Save this From as your favorite start">★ Save start</button>
-          <button class="ghostb sm swap-btn" id="swap-btn" onclick="swapEndpoints()" aria-label="Swap from and to">⇅</button>
-        </span>
-      </div>
-      <div class="stopfield">
-        <input id="from-input" type="text" placeholder="Search a place or stop…" autocomplete="off">
-        <div class="ac hidden" id="from-ac"></div>
-      </div>
-      <label for="to-input">Where to?</label>
-      <div class="stopfield">
-        <input id="to-input" type="text" placeholder="Search a place or stop…" autocomplete="off">
-        <div class="ac hidden" id="to-ac"></div>
-      </div>
-      <div class="chips" id="chips"></div>
-      <label for="plan-deadline">Need to arrive by <span class="opt">(optional)</span></label>
-      <div class="row">
-        <input type="time" id="plan-deadline" autocomplete="off">
-        <button class="primary" id="plan-go" onclick="planJourney()">Plan</button>
-      </div>
-      <div class="mapbox">
-        <div class="maptools">
-          <button class="ghostb sm" id="pin-pickup-btn" onclick="setPinMode('pickup')">📍 Pin pickup</button>
-          <button class="ghostb sm" id="pin-dest-btn" onclick="setPinMode('destination')">📍 Pin destination</button>
-          <button class="ghostb sm" onclick="useMyLocation()">📍 Use my location</button>
-        </div>
-        <div id="map"></div>
-        <div class="mapnote">Tap the map to drop the selected pin. Map tiles © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors. Place data © OpenStreetMap contributors (ODbL). Coordinates stay in your browser.</div>
-      </div>
-    </div>
+        <h2>Plan a journey</h2>
+        <div class="card planbox">
+          <div class="stop-stack">
+            <div class="stop-line" aria-hidden="true"></div>
+            <div class="stop-row">
+              <span class="stop-dot" aria-hidden="true"></span>
+              <div class="stop-field-wrap">
+                <label class="stop-label" for="from-input">From</label>
+                <div class="stopfield">
+                  <input id="from-input" type="text" placeholder="Search a place or stop…" autocomplete="off">
+                  <div class="ac hidden" id="from-ac"></div>
+                </div>
+              </div>
+            </div>
+            <div class="swap-mid">
+              <button class="swap-btn" id="swap-btn" onclick="swapEndpoints()" aria-label="Swap from and to">
+                <svg class="icon" aria-hidden="true"><use href="#i-swap"/></svg>
+              </button>
+            </div>
+            <div class="stop-row stop-row-between">
+              <span class="stop-dot dest" aria-hidden="true"></span>
+              <div class="stop-field-wrap">
+                <label class="stop-label" for="to-input">To</label>
+                <div class="stopfield">
+                  <input id="to-input" type="text" placeholder="Search a place or stop…" autocomplete="off">
+                  <div class="ac hidden" id="to-ac"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="row form-actions">
+            <button class="ghostb sm" id="save-start-btn" onclick="saveStartFromSelection()" title="Save this From as your favorite start">
+              <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg> Save start
+            </button>
+          </div>
+          <div class="chips" id="chips"></div>
+          <label for="plan-deadline">Arrive by <span class="opt">(optional)</span></label>
+          <div class="row">
+            <input type="time" id="plan-deadline" autocomplete="off" aria-label="Arrive by (optional)">
+            <button class="primary" id="plan-go" onclick="planJourney()">Find routes</button>
+          </div>
 
-    <div id="plan-verdict" class="verdict hidden">
-      <div class="v"></div>
-      <div class="r"></div>
-      <div class="note">Direct routes only, no transfers. Times are estimates; live status from the recorder.</div>
+          <div class="mapbox" id="mapbox">
+            <div class="maptools">
+              <button class="ghostb sm" id="pin-pickup-btn" onclick="setPinMode('pickup')">
+                <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg> Pin pickup
+              </button>
+              <button class="ghostb sm" id="pin-dest-btn" onclick="setPinMode('destination')">
+                <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg> Pin destination
+              </button>
+              <button class="ghostb sm" onclick="useMyLocation()">
+                <svg class="icon" aria-hidden="true"><use href="#i-locate"/></svg> Use my location
+              </button>
+            </div>
+            <div id="map"></div>
+            <div class="mapnote">Tap the map to drop the selected pin. Selected points are sent to Bas Hantu to plan a route. Map tiles © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors. Place data © OpenStreetMap contributors (ODbL).</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="plan-main">
+        <div id="plan-verdict" class="verdict hidden">
+          <div class="v"></div>
+          <div class="r"></div>
+          <div class="note">Direct routes and one verified transfer itinerary. Times are estimates; live status from the recorder.</div>
+        </div>
+        <div id="plan-results" class="list"></div>
+        <div id="plan-status" class="statusline hidden"></div>
+      </div>
     </div>
-    <div id="plan-results" class="list"></div>
-    <div id="plan-status" class="statusline hidden"></div>
   </section>
 
-  <!-- legacy T815 detail view (linked from quick trip) -->
+  <!-- ============ MY BUS ============ -->
   <section id="view-t815" class="view hidden">
     <div class="routeswitch">
       <button class="rswitch-btn active" id="rs-t815" onclick="setMyBusRoute('t815')">T815</button>
       <button class="rswitch-btn" id="rs-t789" onclick="setMyBusRoute('t789')">T789</button>
     </div>
     <div class="journeycard">
-      <div class="route-chip" id="mb-route-chip">T815</div>
+      <div class="route-chip mono" id="mb-route-chip">T815</div>
       <label for="mb-from">From</label>
       <select id="mb-from" onchange="loadMyBus()"></select>
       <label for="mb-to">To</label>
@@ -100,7 +207,7 @@
       <div class="chips" id="mb-chips"></div>
       <label for="deadline">Need to arrive by</label>
       <div class="row">
-        <input type="time" id="deadline" autocomplete="off">
+        <input type="time" id="deadline" autocomplete="off" aria-label="Need to arrive by">
         <button id="go" class="primary">Check</button>
       </div>
     </div>
@@ -118,7 +225,7 @@
 
     <div id="farebox" class="farecard hidden">
       <div class="fare-top">
-        <div class="price" id="f-price"></div>
+        <div class="price mono" id="f-price"></div>
         <select id="profile" aria-label="Fare profile" onchange="loadFare()">
           <option value="standard">Standard</option>
           <option value="pelajar">Pelajar −50%</option>
@@ -146,9 +253,9 @@
   <section id="view-expenses" class="view hidden">
     <h2>This month</h2>
     <div class="dashgrid">
-      <div class="stat"><div class="n big green" id="m-total">RM 0.00</div><div class="k">spent</div></div>
-      <div class="stat"><div class="n" id="m-count">0</div><div class="k">journeys</div></div>
-      <div class="stat"><div class="n green" id="m-saved">RM 0.00</div><div class="k">saved</div></div>
+      <div class="stat"><div class="n big mono" id="m-total">RM 0.00</div><div class="k">spent</div></div>
+      <div class="stat"><div class="n mono" id="m-count">0</div><div class="k">journeys</div></div>
+      <div class="stat"><div class="n mono saved-n" id="m-saved">RM 0.00</div><div class="k">saved</div></div>
     </div>
     <div class="chart" id="m-chart" aria-hidden="true"></div>
     <h2>Records</h2>
@@ -167,21 +274,29 @@
         <li>Recent places — this device</li>
       </ul>
       <button class="danger" onclick="resetAll()">Reset all local data</button>
-      <button class="ghostb" style="margin-top:8px; width:100%" onclick="confirmDialog('Clear your recent places list only?', (ok) => { if (ok) { clearRecentPlaces(); } })">Clear recent places</button>
+      <button class="ghostb wide" onclick="confirmDialog('Clear your recent places list only?', (ok) => { if (ok) { clearRecentPlaces(); } })">Clear recent places</button>
     </div>
     <h2>About</h2>
     <div class="settingscard">
-      <p>Bas Hantu detects ghost buses for Rapid KL route T815 (MRT feeder) using official GTFS feeds. Live positions are recorded every minute; the verdict compares them to the timetable.</p>
-      <p class="fine">Fares are estimates — check Rapid KL for official fares. Built with ILMUcode for the Jom Bina hackathon.</p>
+      <p>Bas Hantu watches Rapid KL feeder route T815 against official GTFS timetables and live vehicle positions recorded every minute.</p>
+      <p class="fine">Fares are estimates — check Rapid KL for official fares. Built for the Jom Bina hackathon.</p>
     </div>
   </section>
 </main>
 
-<nav class="tabbar">
-  <button class="tab active" data-tab="home" onclick="showTab('home')">🚌<span>Plan</span></button>
-  <button class="tab" data-tab="t815" onclick="showTab('t815')">👻<span>My Bus</span></button>
-  <button class="tab" data-tab="expenses" onclick="showTab('expenses')">💰<span>Expenses</span></button>
-  <button class="tab" data-tab="settings" onclick="showTab('settings')">⚙️<span>Settings</span></button>
+<nav class="tabbar" aria-label="Primary">
+  <button class="tab active" data-tab="home" onclick="showTab('home')">
+    <svg class="icon" aria-hidden="true"><use href="#i-bus"/></svg><span>Plan</span>
+  </button>
+  <button class="tab" data-tab="t815" onclick="showTab('t815')">
+    <svg class="icon" aria-hidden="true"><use href="#i-ghost"/></svg><span>My Bus</span>
+  </button>
+  <button class="tab" data-tab="expenses" onclick="showTab('expenses')">
+    <svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg><span>Expenses</span>
+  </button>
+  <button class="tab" data-tab="settings" onclick="showTab('settings')">
+    <svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span>
+  </button>
 </nav>
 
 <dialog id="confirm-dialog">

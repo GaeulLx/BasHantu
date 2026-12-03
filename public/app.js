@@ -352,11 +352,12 @@ function setPinMode(mode) {
     document.querySelector(".mapnote").textContent =
       pinMode === "pickup" ? "Tap the map to set your PICKUP point." : "Tap the map to set your DESTINATION.";
   } else {
-    document.querySelector(".mapnote").textContent = "Select a pin button first, then tap the map. Coordinates stay in your browser.";
+    document.querySelector(".mapnote").textContent = "Select a pin button first, then tap the map. Selected points are sent to Bas Hantu to plan a route.";
   }
 }
 
 function setPointFromMap(lat, lon, which) {
+  if (!map) return; // map collapsed/failed: pin actions are inert by design
   const label = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
   if (which === "pickup") {
     planFrom = { lat, lon, name: label };
@@ -389,8 +390,9 @@ function setPointFromMap(lat, lon, which) {
 }
 
 function useMyLocation() {
-  // on tap only; coordinates never leave the browser
-  if (!navigator.geolocation) return;
+  // geolocation is used on tap only; the selected point is sent to the
+  // plan API when the rider runs a search (see mapnote)
+  if (!navigator.geolocation || !map) return;
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       setPointFromMap(pos.coords.latitude, pos.coords.longitude, "pickup");
@@ -402,8 +404,12 @@ function useMyLocation() {
 }
 
 function initMap() {
+  // map is visible by default (as in baseline): create it at load so
+  // Leaflet measures the laid-out container correctly. initMap also
+  // re-validates size on every layout change (idle -> results grid).
   const mapEl = document.getElementById("map");
   if (!mapEl || typeof L === "undefined") return; // Leaflet failed to load: planner still works via search/coords
+  if (map) { map.invalidateSize(); return; } // already created
   try {
     map = L.map(mapEl, { attributionControl: true }).setView([3.1299, 101.6505], 14);
     // OSM tiles; if tiles fail, the map pane stays blank but the app keeps working
@@ -415,9 +421,28 @@ function initMap() {
       if (!pinMode) return;
       setPointFromMap(e.latlng.lat, e.latlng.lng, pinMode);
     });
+    map.invalidateSize();
   } catch { map = null; }
 }
 initMap();
+
+let mapShown = true;
+let mapInited = false;
+
+// optional collapse affordance when a collapse control exists; with the
+// map visible by default this is inert unless markup provides the button
+function toggleMap() {
+  const body = document.getElementById("map-body");
+  const btn = document.getElementById("map-toggle");
+  if (!body || !btn) return;
+  mapShown = !mapShown;
+  body.classList.toggle("hidden", !mapShown);
+  btn.setAttribute("aria-expanded", String(mapShown));
+  const label = document.getElementById("map-toggle-label");
+  if (label) label.textContent = mapShown ? "Hide map" : "Show map & pin tools";
+  if (mapShown && !mapInited) { initMap(); mapInited = true; }
+  if (mapShown && map) map.invalidateSize();
+}
 
 async function planJourney(preferredRoute) {
   const from = resolvePoint(planFrom, document.getElementById("from-input").value);
@@ -470,6 +495,21 @@ async function planJourney(preferredRoute) {
   }
 }
 
+// idle vs results layout: the plan grid centers the form when nothing
+// has been searched; a verdict or any result switches to two columns
+function updatePlanLayout() {
+  const layout = document.querySelector(".plan-layout");
+  const verdict = document.getElementById("plan-verdict");
+  const results = document.getElementById("plan-results");
+  if (!layout || !verdict || !results || !results.children) return;
+  const verdictShown = !verdict.classList.contains("hidden");
+  const resultsShown = results.children.length > 0;
+  layout.classList.toggle("idle", !verdictShown && !resultsShown);
+  // idle <-> results changes the map container's width: Leaflet must
+  // re-measure or tiles/drag bounds go stale
+  if (map) map.invalidateSize();
+}
+
 function renderPlan(d, vEl, rEl, sEl) {
   if (d.error) {
     vEl.classList.remove("hidden");
@@ -478,6 +518,7 @@ function renderPlan(d, vEl, rEl, sEl) {
     vEl.querySelector(".r").textContent = "";
     rEl.innerHTML = "";
     sEl.classList.add("hidden");
+    updatePlanLayout();
     return;
   }
   // public-transport choices first: Wait/Switch/itinerary guidance is
@@ -533,7 +574,7 @@ function renderPlan(d, vEl, rEl, sEl) {
         ${leg.status ? badge(leg.status) : `<span class="vbadge v-unverified">Scheduled</span>`}
         <span class="dep-arr">${esc(leg.board_stop)} → ${esc(leg.alight_stop)}, arr ${esc(leg.alight_at_hm)}</span>
       </div>
-      ${leg.transfer_walk_min ? `<div class="t-detail">↓ ${esc(leg.transfer_walk_min)} min transfer walk</div>` : ""}`).join("");
+      ${leg.transfer_walk_min ? `<div class="t-detail">Transfer: ${esc(leg.transfer_walk_min)} min walk</div>` : ""}`).join("");
     const timed = it.fully_timed
       ? ` · end-to-end ~${esc(it.total_min)} min`
       : ` · legs are scheduled times, no end-to-end estimate`;
@@ -548,17 +589,49 @@ function renderPlan(d, vEl, rEl, sEl) {
       </div>`;
   };
 
-  // manual (untimed) guidance card: numbered steps, no ETA by design
-  const manualCard = (ms) => `
-    <div class="trip planroute manual">
-      <div class="t-top">
-        <div><span class="route-chip sm">${esc(ms.label)}</span></div>
-      </div>
-      <div class="deps">${ms.steps.map((s, i) =>
-        `<div class="dep"><span class="dep-t">${i + 1}</span><span class="dep-arr">${esc(s)}</span></div>`).join("")}
-      </div>
-      <div class="t-detail">${esc(ms.note)}</div>
-    </div>`;
+  // manual (untimed) alternative journey card: same visual weight as
+  // route options, mode icons + labels, ordered steps, official links.
+  // No ETA by design — the shuttle leg has no published stop times.
+  const MODE_ICON = { walk: "#i-walk", bus: "#i-bus", shuttle: "#i-ghost", transfer: "#i-transfer" };
+  const manualCard = (ms) => {
+    // compatibility with the currently deployed payload, which has no
+    // structured .modes — derive them from the known UM/Mid Valley steps
+    let modes = ms.modes;
+    if (!modes || !modes.length) {
+      const text = (ms.steps || []).join(" ").toLowerCase();
+      modes = [];
+      if (/shuttle/.test(text)) modes.push({ mode: "shuttle", label: "UM campus shuttle" });
+      if (/walk/.test(text)) modes.push({ mode: "walk", label: "Walk" });
+      if (/\bt789\b/.test(text)) modes.push({ mode: "bus", label: "Bus T789" });
+      if (/change|transfer/.test(text)) modes.push({ mode: "transfer", label: "Transfer" });
+      if (/\bt788\b/.test(text)) modes.push({ mode: "bus", label: "Bus T788" });
+    }
+    modes = modes.map((m) => `
+      <span class="mode-chip">
+        <svg class="icon" aria-hidden="true"><use href="${MODE_ICON[m.mode] ?? "#i-bus"}"/></svg>
+        <span>${esc(m.label)}</span>
+      </span>`).join("");
+    const steps = (ms.steps || []).map((st, i) => `
+      <div class="dep"><span class="dep-t mono">${i + 1}</span><span class="dep-arr" style="text-align:left;margin-left:0">${esc(st)}</span></div>`).join("");
+    const links = (ms.links || []).map((l) =>
+      `<a class="manual-link" href="${esc(l.url)}" rel="noopener">${esc(l.text)}</a>`).join("");
+    return `
+      <div class="trip planroute manual">
+        <div class="t-top">
+          <div><span class="route-chip sm">${esc(ms.label)}</span>
+               <span class="rname">${esc(ms.summary ?? "")}</span></div>
+        </div>
+        <div class="mode-row">${modes || ""}</div>
+        <div class="deps">${steps}</div>
+        <div class="manual-actions">
+          <a class="ghostb sm manual-check" href="${esc((ms.links || [])[0]?.url ?? "#")}" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> Check shuttle times
+          </a>
+          ${links ? `<span class="manual-links">${links}</span>` : ""}
+        </div>
+        <div class="t-detail">${esc(ms.note ?? "")}</div>
+      </div>`;
+  };
 
   rEl.innerHTML =
     (d.itineraries || []).map(itineraryCard).join("") +
@@ -588,7 +661,7 @@ function renderPlan(d, vEl, rEl, sEl) {
   if (d.walk && !d.error) {
     const w = d.walk;
     const strip = `<div class="walkstrip">
-      <span class="ws-label">🚶 Walking</span>
+      <span class="ws-label">Walking</span>
       <span class="ws-time">${esc(w.walk_min)} min</span>
       <span class="ws-dist">${esc(w.walk_dist_m)} m straight-line · approximate</span>
       ${w.bus_min != null ? `<span class="ws-vs">vs bus ${esc(w.bus_min)} min door-to-door</span>` : ""}
@@ -612,6 +685,7 @@ function renderPlan(d, vEl, rEl, sEl) {
       (near.length ? near.join("") : "") +
       `<div class="empty">${esc(d.reason || "No direct route found — see the nearest stops above.")}</div>`;
   }
+  updatePlanLayout();
 }
 
 /* ---------- dialog ---------- */
@@ -984,7 +1058,7 @@ async function loadFare() {
     const isOfficial = d.fare.verification === "official";
     document.getElementById("f-src").innerHTML =
       (isOfficial
-        ? '<span class="vbadge v-official">✓ Official</span>'
+        ? '<span class="vbadge v-official">Official</span>'
         : '<span class="vbadge v-unverified">Unverified</span>') +
       (d.fare.normal_fare_note ? " " + esc(d.fare.normal_fare_note) : "") +
       ` Last checked ${esc(d.fare.last_checked)} · mrt.com/myrapid`;
@@ -1054,7 +1128,9 @@ function renderExpenses() {
   el.innerHTML = list.slice().reverse().map((r, i) => {
     const idx = list.length - 1 - i;
     return `<div class="exp">
-      <span class="x" onclick="delExp(${idx})">✕</span>
+      <button type="button" class="x" onclick="delExp(${idx})" aria-label="Delete this record">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
       <span class="amt">RM ${r.amount.toFixed(2)}</span> · ${esc(r.route)} · ${esc(r.profile)}
       <div class="d">${esc(r.date)} ${esc(r.time)} · ${esc(r.from)} → ${esc(r.to)}</div>
     </div>`;
@@ -1087,6 +1163,7 @@ function resetAll() {
 /* ---------- init ---------- */
 document.getElementById("profile").value = ls(LS_PROFILE, "standard");
 renderFavoriteStart();
+updatePlanLayout();
 load();
 loadFare();
 setInterval(load, 60000);
