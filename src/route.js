@@ -89,8 +89,12 @@ export async function handleFeaturedRoute(request, env) {
   if (!route) {
     return Response.json({ error: "unknown route" }, { status: 404 });
   }
-  const fromName = url.searchParams.get("from");
-  const toName = url.searchParams.get("to");
+  const resolveStop = (param) => {
+    const id = url.searchParams.get(param + "_id");
+    return id == null
+      ? stops.find((stop) => stop.name === url.searchParams.get(param))
+      : stops.find((stop) => String(stop.stop_id) === id);
+  };
   const deadlineStr = url.searchParams.get("deadline");
 
   const cfgRow = await env.DB.prepare(
@@ -105,21 +109,14 @@ export async function handleFeaturedRoute(request, env) {
   const nowSec = Math.floor(Date.now() / 1000);
   const nowSecOfDay = secOfDayMYT(nowSec);
 
-  // resolve stop names to sequences (names may repeat: take FIRST match
-  // for From and use loop math for To)
-  const fromStop = fromName ? stops.find((s) => s.name === fromName) : null;
-  const toStop = toName ? stops.find((s) => s.name === toName) : null;
+  const fromStop = resolveStop("from");
+  const toStop = resolveStop("to");
   if (!fromStop || !toStop) {
     return Response.json({
       error: "stop not on this route",
       route: route.displayId,
-      stops: stops.map((s) => s.name),
+      stops: stops.map((stop) => stop.name),
     }, { status: 400 });
-  }
-  if (fromName === toName && fromStop.seq === toStop.seq) {
-    // same stop instance: full loop is the ride
-    // (From == To with a repeated stop picks first occurrences; equal
-    // first occurrences means ride the whole loop)
   }
 
   // calendar (route-config carries its own in t815; T789 uses the KL calendar)
@@ -156,7 +153,7 @@ export async function handleFeaturedRoute(request, env) {
   const lastOk = await env.DB.prepare(
     "SELECT MAX(poll_ts) AS t FROM polls WHERE category = ? AND ok = 1"
   ).bind(route.category).first();
-  const hasRecentData = lastOk && lastOk.t && nowSec - lastOk.t < 300;
+  const hasRecentData = lastOk && lastOk.t && lastOk.t <= nowSec && nowSec - lastOk.t < 300;
 
   // ---- ghost watch per rule ----
   const trips = [];
@@ -170,7 +167,7 @@ export async function handleFeaturedRoute(request, env) {
       const found = await findVehicle(env.DB, t.trip_id, nowSec, route.category);
       const trip = cfg.trips.find((x) => x.trip_id === t.trip_id);
       const proj = found ? projectOntoTrip({ stops }, trip, found.vehicle) : null;
-      if (proj && proj.seq > fromStop.seq) continue; // bus already passed From
+      if (hasRecentData && proj && proj.seq > fromStop.seq) continue; // bus already passed From
       const status = statusFor(found, proj, { hasRecentData });
       const boardAt = t.arrive_from + (proj && proj.delay_sec ? proj.delay_sec : 0);
       trips.push({
@@ -208,7 +205,7 @@ export async function handleFeaturedRoute(request, env) {
       let vs;
       try { vs = JSON.parse(s.vehicles); } catch { continue; }
       for (const v of vs) {
-        if (v[2] !== route.liveRouteId) continue;
+        if (v[2] !== route.liveRouteId || !(nowSec - v[5] >= 0 && nowSec - v[5] < 300)) continue;
         if (!vehicles.some((x) => x[0] === v[0])) {
           vehicles.push(v);
         }
@@ -258,6 +255,12 @@ export async function handleFeaturedRoute(request, env) {
   }
 
   // ---- verdict ----
+  // A deadline means what it says: only a bus scheduled to arrive at or
+  // before the deadline supports a Wait. The old code added +240 s of
+  // leeway, recommending buses that reached the stop up to 4 minutes
+  // AFTER the deadline. And a confident Wait requires live GPS backing:
+  // with stale recorder data (Insufficient data) or a possible ghost
+  // (Not detected) the timetable alone is not enough to say "Wait".
   let deadlineSec = null;
   if (deadlineStr && /^\d{1,2}:\d{2}$/.test(deadlineStr)) {
     const [h, m] = deadlineStr.split(":").map(Number);
@@ -267,31 +270,26 @@ export async function handleFeaturedRoute(request, env) {
     }
   }
 
-  const busArriveAt = trips.length
-    ? trips[0].board_at + rideSec
-    : null;
+  const boardable = trips.filter((trip) => trip.board_at >= nowSecOfDay);
+  const live = boardable.find((trip) => (trip.status === "Detected" || trip.status === "Delayed") &&
+    (deadlineSec == null || trip.board_at + rideSec <= deadlineSec));
+  const next = boardable[0];
   let verdict, reason;
   if (longWay) {
     verdict = "This bus takes the long way round";
     reason = `About ${Math.round(rideSec / 60)} min by bus vs about ${Math.round(walkSec / 60)} min walking (approximate). Consider walking.`;
-  } else if (deadlineSec != null && busArriveAt != null) {
-    if (busArriveAt <= deadlineSec + 240 && routeStatus !== "Not detected") {
-      verdict = "Wait";
-      reason = `Next bus reaches ${toStop.name} around ${fmtHM(busArriveAt)}, before your ${fmtHM(deadlineSec)} deadline.`;
-    } else if (busArriveAt <= deadlineSec + 240) {
-      verdict = "Consider Grab";
-      reason = `Timetable says ${fmtHM(busArriveAt)} but no live GPS confirms it — could be a ghost bus.`;
-    } else {
-      verdict = "Consider Grab";
-      reason = `Best bus option arrives ${fmtHM(busArriveAt)}, after your ${fmtHM(deadlineSec)} deadline.`;
-    }
-  } else if (busArriveAt != null) {
-    verdict = routeStatus === "Not detected" ? "Consider Grab" : "Wait";
-    reason = `Next bus boards ${trips[0].board_at_hm} at ${fromStop.name}, arrives ${trips[0].arrive_to_hm} — about ${Math.round(rideSec / 60)} min.`
-      + (routeStatus === "Not detected" ? " No live GPS seen on this route." : "");
-  } else {
+  } else if (live) {
+    verdict = "Wait";
+    reason = `Bus boards around ${live.board_at_hm} at ${fromStop.name} and reaches ${toStop.name} around ${live.arrive_to_hm}.`;
+  } else if (!next) {
     verdict = "No more buses today";
-    reason = "No scheduled service reaching this stop right now.";
+    reason = "No upcoming service reaching this stop was found.";
+  } else if (!hasRecentData) {
+    verdict = "Live data unavailable — timetable only";
+    reason = `The timetable lists a bus at ${next.board_at_hm}, arriving ${next.arrive_to_hm}.`;
+  } else {
+    verdict = deadlineSec == null ? "Scheduled option" : "Consider Grab";
+    reason = `No live bus is confirmed${deadlineSec == null ? "" : ` to arrive by ${fmtHM(deadlineSec)}`}. Next listed departure is ${next.board_at_hm}.`;
   }
 
   return Response.json({
@@ -309,6 +307,7 @@ export async function handleFeaturedRoute(request, env) {
     reason,
     trips,
     stops: stops.map((s) => s.name),
+    stop_options: stops.map(({ stop_id, name }) => ({ stop_id, name })),
     data: { recorder_live: hasRecentData, timetable_updated_ts: cfgRow.updated_ts },
   });
 }

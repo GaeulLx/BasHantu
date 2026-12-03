@@ -264,7 +264,7 @@ function initMap() {
 }
 initMap();
 
-async function planJourney() {
+async function planJourney(preferredRoute) {
   const from = resolvePoint(planFrom, document.getElementById("from-input").value);
   const to = resolvePoint(planTo, document.getElementById("to-input").value);
   const dl = document.getElementById("plan-deadline").value;
@@ -298,6 +298,7 @@ async function planJourney() {
       flat: from.lat, flon: from.lon, tlat: to.lat, tlon: to.lon,
     });
     if (dl) q.set("deadline", dl);
+    if (preferredRoute) q.set("preferred_route", preferredRoute);
     const r = await fetch("/api/plan-coords?" + q);
     if (!r.ok) {
       let msg = `API error (${r.status})`;
@@ -327,8 +328,9 @@ function renderPlan(d, vEl, rEl, sEl) {
   const isWait = d.verdict === "Wait";
   const isGrab = d.verdict === "Consider Grab";
   const isWalk = d.verdict === "Consider walking";
+  const isSwitch = d.verdict === "Switch";
   vEl.classList.remove("hidden");
-  vEl.className = "verdict " + (isWait ? "wait" : (isGrab || isWalk) ? "grab" : "info");
+  vEl.className = "verdict " + (isWait ? "wait" : isSwitch ? "switch" : (isGrab || isWalk) ? "grab" : "info");
   vEl.querySelector(".v").textContent = d.verdict;
   vEl.querySelector(".r").textContent = d.reason ?? "";
 
@@ -351,6 +353,7 @@ function renderPlan(d, vEl, rEl, sEl) {
           ${dep.seen_age_sec != null ? `<span class="dep-seen">seen ${esc(dep.seen_age_sec)}s ago</span>` : ""}
         </div>`).join("")}
       </div>
+      <button type="button" class="chip" data-missed-route="${esc(c.route_id)}">Missed this bus</button>
     </div>`).join("");
 
   // nearest stops around each endpoint (coordinate mode)
@@ -380,6 +383,10 @@ function renderPlan(d, vEl, rEl, sEl) {
     </div>`;
     rEl.innerHTML = strip + rEl.innerHTML;
   }
+
+  rEl.querySelectorAll("[data-missed-route]").forEach((button) => {
+    button.addEventListener("click", () => planJourney(button.dataset.missedRoute));
+  });
 
   sEl.textContent = d.total_candidates > (d.routes?.length ?? 0)
     ? `${d.total_candidates} direct routes found — showing the next ${d.routes.length}.`
@@ -474,27 +481,53 @@ function render(d) {
 }
 
 /* ---------- My Bus: featured-route switcher ---------- */
+// Route config sourced from route data with STABLE stop IDs (no name
+// search): chips/selects carry stop_id, display name is the label.
+// Legacy T815 default pair still renders its original verdict via
+// /api/t815. No fare gating here — any journey without a fare record
+// simply shows "no fare data".
 const MYBUS_ROUTES = {
-  t815: { chips: [
-    { label: "KK10 → Phileo", from: "KOLEJ KEDIAMAN KESEPULUH", to: "MRT PHILEO DAMANSARA PINTU A" },
-    { label: "Phileo → KK10", from: "MRT PHILEO DAMANSARA PINTU A", to: "KOLEJ KEDIAMAN KESEPULUH" },
-  ], defaultFrom: "KOLEJ KEDIAMAN KESEPULUH", defaultTo: "MRT PHILEO DAMANSARA PINTU A",
-     hasFare: true },
-  t789: { chips: [
-    { label: "LRT Univ → Perpustakaan UM", from: "KL1440 LRT UNIVERSITI (TIMUR)", to: "KL1109 PERPUSTAKAAN UM" },
-    { label: "LRT Univ → KD Pertama", from: "KL1440 LRT UNIVERSITI (TIMUR)", to: "KL1103 KOLEJ KEDIAMAN PERTAMA UM" },
-    { label: "Perpustakaan UM → LRT Univ", from: "KL1109 PERPUSTAKAAN UM", to: "KL1440 LRT UNIVERSITI (TIMUR)" },
-  ], defaultFrom: "KL1440 LRT UNIVERSITI (TIMUR)", defaultTo: "KL1109 PERPUSTAKAAN UM",
-     hasFare: false },
+  t815: {
+    displayId: "T815",
+    chips: [
+      { label: "KK10 → Phileo", fromId: "12000801", from: "KOLEJ KEDIAMAN KESEPULUH", toId: "12000750", to: "MRT PHILEO DAMANSARA PINTU A" },
+      { label: "Phileo → KK10", fromId: "12000750", from: "MRT PHILEO DAMANSARA PINTU A", toId: "12000801", to: "KOLEJ KEDIAMAN KESEPULUH" },
+    ],
+    defaultFromId: "12000801", defaultFrom: "KOLEJ KEDIAMAN KESEPULUH",
+    defaultToId: "12000750", defaultTo: "MRT PHILEO DAMANSARA PINTU A",
+    legacyVerdict: true,
+  },
+  t789: {
+    displayId: "T789",
+    chips: [
+      { label: "LRT Univ → Perpustakaan UM", fromId: "1001833", from: "KL1440 LRT UNIVERSITI (TIMUR)", toId: "1002427", to: "KL1109 PERPUSTAKAAN UM" },
+      { label: "LRT Univ → KD Pertama", fromId: "1001833", from: "KL1440 LRT UNIVERSITI (TIMUR)", toId: "1001596", to: "KL1103 KOLEJ KEDIAMAN PERTAMA UM" },
+      { label: "Perpustakaan UM → LRT Univ", fromId: "1002427", from: "KL1109 PERPUSTAKAAN UM", toId: "1001833", to: "KL1440 LRT UNIVERSITI (TIMUR)" },
+    ],
+    defaultFromId: "1001833", defaultFrom: "KL1440 LRT UNIVERSITI (TIMUR)",
+    defaultToId: "1002427", defaultTo: "KL1109 PERPUSTAKAAN UM",
+    legacyVerdict: false,
+  },
 };
 let myBusRoute = "t815";
+let myBusRequest = 0;
+
+// live stop-ID state for the current My Bus selection (from route data)
+let mbFromId = MYBUS_ROUTES.t815.defaultFromId;
+let mbToId = MYBUS_ROUTES.t815.defaultToId;
 
 function setMyBusRoute(key) {
   myBusRoute = key;
+  // selection is changing: drop the current fare immediately so a
+  // stale fare can never be recorded against the new route
+  clearFareCard();
+  const cfg = MYBUS_ROUTES[key];
+  mbFromId = cfg.defaultFromId;
+  mbToId = cfg.defaultToId;
   for (const k of ["t815", "t789"]) {
     document.getElementById("rs-" + k).classList.toggle("active", k === key);
   }
-  document.getElementById("mb-route-chip").textContent = key === "t815" ? "T815" : "T789";
+  document.getElementById("mb-route-chip").textContent = cfg.displayId;
   document.getElementById("mb-note").textContent = key === "t815"
     ? "No direct alternative bus on this route. T815 is a one-way loop; all times are estimates."
     : "T789 is a one-way loop (LRT Universiti – UM – Pantai Hillpark); all times are estimates.";
@@ -502,34 +535,46 @@ function setMyBusRoute(key) {
   const fromSel = document.getElementById("mb-from");
   const toSel = document.getElementById("mb-to");
   fromSel.innerHTML = ""; toSel.innerHTML = "";
+  delete fromSel.dataset.label;
+  delete toSel.dataset.label;
   renderMyBusChips();
   load();
-  // fare: T815 keeps its fare card; T789 has no verified source yet
-  document.getElementById("farebox").classList.toggle("hidden", !MYBUS_ROUTES[key].hasFare);
+  loadFare();
 }
 
-// when the route API returns its stop list, populate the From/To selects
-function fillRouteSelects(stopNames, fromName, toName) {
+// when the route API returns its stop list, populate the From/To
+// selects with STABLE stop IDs as option values (names are labels only)
+function fillRouteSelects(stops, fromId, toId) {
   const fromSel = document.getElementById("mb-from");
   const toSel = document.getElementById("mb-to");
-  const opts = stopNames.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  const opts = stops.map((s) =>
+    `<option value="${esc(s.stop_id)}">${esc(s.name)}</option>`).join("");
   fromSel.innerHTML = opts;
   toSel.innerHTML = opts;
-  fromSel.value = fromName;
-  toSel.value = toName;
+  fromSel.value = fromId;
+  toSel.value = toId;
 }
 
 function renderMyBusChips() {
   const cfg = MYBUS_ROUTES[myBusRoute];
   const el = document.getElementById("mb-chips");
   el.innerHTML = cfg.chips.map((c) =>
-    `<button class="chip" onclick="useMyBusChip('${esc(c.from).replace(/'/g, "\\'")}', '${esc(c.to).replace(/'/g, "\\'")}')">${esc(c.label)}</button>`
+    `<button class="chip" onclick="useMyBusChip('${esc(c.fromId)}', '${esc(c.toId)}', '${esc(c.from).replace(/'/g, "\\'")}', '${esc(c.to).replace(/'/g, "\\'")}')">${esc(c.label)}</button>`
   ).join("");
 }
-function useMyBusChip(from, to) {
-  document.getElementById("mb-from").value = from;
-  document.getElementById("mb-to").value = to;
+function useMyBusChip(fromId, toId, fromName, toName) {
+  mbFromId = fromId;
+  mbToId = toId;
+  const fromSel = document.getElementById("mb-from");
+  const toSel = document.getElementById("mb-to");
+  // if selects are filled, keep them in sync; otherwise the labels are
+  // held until the route API populates them
+  if (fromSel.options.length) fromSel.value = fromId;
+  if (toSel.options.length) toSel.value = toId;
+  fromSel.dataset.label = fromName;
+  toSel.dataset.label = toName;
   load();
+  loadFare();
 }
 renderMyBusChips();
 
@@ -599,67 +644,124 @@ async function load() {
   const go = document.getElementById("go");
   const st = document.getElementById("status");
   const cfg = MYBUS_ROUTES[myBusRoute];
-  const fromName = document.getElementById("mb-from").value || cfg.defaultFrom;
-  const toName = document.getElementById("mb-to").value || cfg.defaultTo;
+  // selects hold stable stop IDs; fall back to route-data defaults
+  // while the selects are still empty (legacy empty-select fix)
+  const fromSel = document.getElementById("mb-from");
+  const toSel = document.getElementById("mb-to");
+  const version = ++myBusRequest;
+  const fromId = fromSel.value || mbFromId;
+  const toId = toSel.value || mbToId;
 
   go.disabled = true;
   go.textContent = "…";
   st.textContent = "Loading live data…";
   st.className = "statusline";
   try {
-    const isLegacyT815 = myBusRoute === "t815" &&
-      fromName === cfg.defaultFrom && toName === cfg.defaultTo;
+    // legacy T815 default pair keeps its original verdict via /api/t815
+    const isLegacyT815 = cfg.legacyVerdict &&
+      fromId === cfg.defaultFromId && toId === cfg.defaultToId;
     let r;
     if (isLegacyT815) {
       const q = dl ? "?deadline=" + encodeURIComponent(dl) : "";
       r = await fetch("/api/t815" + q);
     } else {
-      const q = new URLSearchParams({ from: fromName, to: toName });
+      const q = new URLSearchParams({ from_id: fromId, to_id: toId });
       if (dl) q.set("deadline", dl);
       r = await fetch("/api/route/" + myBusRoute + "?" + q);
     }
-    if (!r.ok) {
-      let msg = `API error (${r.status})`;
-      try { const j = await r.json(); if (j.error) msg = j.error; } catch {}
-      render({ error: msg });
-    } else {
-      const d = await r.json();
-      if (!isLegacyT815 && d.stops) {
-        fillRouteSelects(d.stops, fromName, toName);
-        renderRoute(d);
-      } else {
-        render(d);
-      }
-    }
-  } catch (e) {
-    render({ error: "Could not reach the API: " + e.message });
+    const data = await r.json();
+    if (version !== myBusRequest) return;
+    if (data.stop_options) fillRouteSelects(data.stop_options, fromId, toId);
+    if (isLegacyT815) render(data);
+    else renderRoute(data);
+  } catch (error) {
+    if (version === myBusRequest) render({ error: "Could not reach the API: " + error.message });
   } finally {
-    go.disabled = false;
-    go.textContent = "Check";
+    if (version === myBusRequest) {
+      go.disabled = false;
+      go.textContent = "Check";
+    }
   }
 }
 
+function loadMyBus() {
+  mbFromId = document.getElementById("mb-from").value || mbFromId;
+  mbToId = document.getElementById("mb-to").value || mbToId;
+  load();
+  loadFare();
+}
+
 /* ---------- fare ---------- */
-async function loadFare() {
-  const p = document.getElementById("profile").value;
-  lsSet(LS_PROFILE, p); // this device only
+// Selected journey the fare card currently describes. recordExpense
+// stamps the record from this object once; every refresh clears it
+// first, and stale async continuations are dropped by version.
+let fareJourney = null;
+let fareReqVersion = 0;
+
+function showNoFare() {
+  lastFare = null;
+  fareJourney = null;
   const box = document.getElementById("farebox");
-  const bar = document.getElementById("recordbar");
-  bar.classList.add("hidden");
+  box.classList.remove("hidden");
+  box.classList.add("nofare");
+  document.getElementById("f-price").textContent = "—";
+  document.getElementById("f-basis").textContent = "No fare data for this journey yet.";
+  document.getElementById("f-saved").textContent = "";
+  document.getElementById("f-src").textContent = "";
+}
+
+function clearFareCard() {
+  lastFare = null;
+  fareJourney = null;
+  const box = document.getElementById("farebox");
+  box.classList.add("hidden");
+  document.getElementById("recordbar").classList.add("hidden");
+}
+
+// Fare journey for the current My Bus selection, sourced from route
+// data stop IDs — no name search, so no ambiguity. Every journey gets
+// a lookup; journeys without a fare record show "no fare data".
+// Concurrency: fareReqVersion increments on every refresh; each async
+// continuation (success or error) checks it, so only the latest
+// request can touch the card. The confirmed fare is consumed exactly
+// once by recordExpense.
+async function loadFare() {
+  const version = ++fareReqVersion;
+  const profileId = document.getElementById("profile").value;
+  lsSet(LS_PROFILE, profileId); // this device only
+  // route and selection captured BEFORE any await
+  const route = MYBUS_ROUTES[myBusRoute].displayId;
+  const boardingId = mbFromId;
+  const alightId = mbToId;
+  const fromName = MYBUS_ROUTES[myBusRoute].defaultFrom;
+  const toName = MYBUS_ROUTES[myBusRoute].defaultTo;
+  const fromSel = document.getElementById("mb-from");
+  const toSel = document.getElementById("mb-to");
+  const reqFromName = fromSel.selectedOptions[0]?.textContent || fromSel.dataset.label || fromName;
+  const reqToName = toSel.selectedOptions[0]?.textContent || toSel.dataset.label || toName;
+
+  // clear the existing fare immediately on every refresh: the card
+  // cannot show (or record) a previous journey's fare while loading
+  clearFareCard();
+
   try {
-    const r = await fetch("/api/fares?profile=" + encodeURIComponent(p));
-    if (!r.ok) { box.classList.add("hidden"); return; }
+    const q = new URLSearchParams({
+      profile: profileId, route, boarding: boardingId, alight: alightId,
+    });
+    const r = await fetch("/api/fares?" + q);
     const d = await r.json();
+    if (version !== fareReqVersion) return; // superseded: never touch the card
+    fareJourney = {
+      route: d.journey?.route_id ?? route,
+      from: reqFromName,
+      to: reqToName,
+    };
     lastFare = d.fare;
     if (!d.fare) {
-      box.classList.remove("hidden");
-      box.classList.add("nofare");
-      document.getElementById("f-price").textContent = "—";
-      document.getElementById("f-basis").textContent = "No fare data for this journey yet.";
-      document.getElementById("f-saved").textContent = "";
-      document.getElementById("f-src").textContent = "";
+      showNoFare();
       return;
     }
+    const box = document.getElementById("farebox");
     box.classList.remove("hidden", "nofare");
     document.getElementById("f-price").textContent = "RM " + d.fare.amount.toFixed(2);
     document.getElementById("f-basis").textContent =
@@ -672,32 +774,35 @@ async function loadFare() {
         ? '<span class="vbadge v-official">✓ Official</span>'
         : '<span class="vbadge v-unverified">Unverified</span>') +
       (d.fare.normal_fare_note ? " " + esc(d.fare.normal_fare_note) : "") +
-      ` Last checked ${esc(d.fare.last_checked)} · mrt.com/myrapid` +
-      (isOfficial ? "" : " — figure from a 2 Dec check; source page unreachable today.");
+      ` Last checked ${esc(d.fare.last_checked)} · mrt.com/myrapid`;
     document.getElementById("record-q").textContent =
       `Your estimated fare is RM ${d.fare.amount.toFixed(2)}. Record this expense?`;
-    bar.classList.remove("hidden");
+    document.getElementById("recordbar").classList.remove("hidden");
   } catch {
-    box.classList.add("hidden");
+    // errors are version-guarded too: a stale failure cannot clear a
+    // newer request's card
+    if (version === fareReqVersion) clearFareCard();
   }
 }
 
 /* ---------- expenses ---------- */
 function recordExpense(yes) {
   document.getElementById("recordbar").classList.add("hidden");
-  if (!yes || !lastFare) return;
+  if (!yes || !lastFare || !fareJourney) return;
   const d = new Date();
   const rec = {
     ts: d.getTime(),
     date: d.toISOString().slice(0, 10),
     time: d.toTimeString().slice(0, 5),
-    route: lastFare.route_id,
-    from: "KK10",
-    to: "MRT Phileo",
+    route: fareJourney.route,
+    from: fareJourney.from,
+    to: fareJourney.to,
     profile: lastFare.profile.id,
     amount: lastFare.amount,
     normal_fare: lastFare.normal_fare,
   };
+  lastFare = null;
+  fareJourney = null;
   const list = ls(LS_EXP, []);
   list.push(rec);
   lsSet(LS_EXP, list);

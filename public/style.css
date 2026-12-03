@@ -99,10 +99,12 @@ button.danger-outline { background: transparent; color: var(--red); border: 1px 
 .verdict { margin-top: 14px; padding: 18px; border-left: 4px solid; }
 .verdict.wait { border-color: var(--green); background: linear-gradient(135deg, #10281c, var(--navy-800)); }
 .verdict.grab { border-color: var(--amber); background: linear-gradient(135deg, #2a1f10, var(--navy-800)); }
+.verdict.switch { border-color: var(--blue); background: linear-gradient(135deg, #102033, var(--navy-800)); }
 .verdict.info { border-color: var(--line); }
 .verdict .v { font-size: 1.45rem; font-weight: 800; }
 .verdict.wait .v { color: var(--green); }
 .verdict.grab .v { color: var(--amber); }
+.verdict.switch .v { color: var(--blue); }
 .verdict .r { margin-top: 5px; font-size: .84rem; color: var(--text); opacity: .9; }
 .verdict .note { margin-top: 10px; font-size: .7rem; color: var(--text-faint); }
 
