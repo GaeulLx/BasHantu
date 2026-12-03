@@ -589,17 +589,37 @@ function renderPlan(d, vEl, rEl, sEl) {
       </div>`;
   };
 
-  // manual (untimed) guidance card: numbered steps, no ETA by design
-  const manualCard = (ms) => `
-    <div class="trip planroute manual">
-      <div class="t-top">
-        <div><span class="route-chip sm">${esc(ms.label)}</span></div>
-      </div>
-      <div class="deps">${ms.steps.map((s, i) =>
-        `<div class="dep"><span class="dep-t">${i + 1}</span><span class="dep-arr">${esc(s)}</span></div>`).join("")}
-      </div>
-      <div class="t-detail">${esc(ms.note)}</div>
-    </div>`;
+  // manual (untimed) alternative journey card: same visual weight as
+  // route options, mode icons + labels, ordered steps, official links.
+  // No ETA by design — the shuttle leg has no published stop times.
+  const MODE_ICON = { walk: "#i-walk", bus: "#i-bus", shuttle: "#i-ghost", transfer: "#i-transfer" };
+  const manualCard = (ms) => {
+    const modes = (ms.modes || []).map((m) => `
+      <span class="mode-chip">
+        <svg class="icon" aria-hidden="true"><use href="${MODE_ICON[m.mode] ?? "#i-bus"}"/></svg>
+        <span>${esc(m.label)}</span>
+      </span>`).join("");
+    const steps = (ms.steps || []).map((st, i) => `
+      <div class="dep"><span class="dep-t mono">${i + 1}</span><span class="dep-arr" style="text-align:left;margin-left:0">${esc(st)}</span></div>`).join("");
+    const links = (ms.links || []).map((l) =>
+      `<a class="manual-link" href="${esc(l.url)}" rel="noopener">${esc(l.text)}</a>`).join("");
+    return `
+      <div class="trip planroute manual">
+        <div class="t-top">
+          <div><span class="route-chip sm">${esc(ms.label)}</span>
+               <span class="rname">${esc(ms.summary ?? "")}</span></div>
+        </div>
+        <div class="mode-row">${modes}</div>
+        <div class="deps">${steps}</div>
+        <div class="manual-actions">
+          <a class="ghostb sm manual-check" href="${esc((ms.links || [])[0]?.url ?? "#")}" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> Check shuttle times
+          </a>
+          ${links ? `<span class="manual-links">${links}</span>` : ""}
+        </div>
+        <div class="t-detail">${esc(ms.note ?? "")}</div>
+      </div>`;
+  };
 
   rEl.innerHTML =
     (d.itineraries || []).map(itineraryCard).join("") +

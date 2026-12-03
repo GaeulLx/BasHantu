@@ -243,7 +243,24 @@ button:disabled { cursor: default; }
 .dep-t { font-family: var(--mono); font-weight: 600; width: 44px; color: var(--text); }
 .dep-arr { color: var(--text-dim); margin-left: auto; text-align: right; }
 .dep-seen { color: var(--text-faint); font-size: .64rem; font-family: var(--mono); }
-.trip.manual .dep-t { width: auto; font-family: inherit; color: var(--accent); }
+.trip.manual .dep-t { width: auto; font-family: var(--mono); color: var(--accent); }
+
+/* manual alternative journey card: mode chips + visible actions */
+.mode-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.mode-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--rule-strong); border-radius: 999px;
+  padding: 4px 11px; font-size: .7rem; color: var(--text-dim); white-space: nowrap;
+}
+.mode-chip .icon { width: 14px; height: 14px; color: var(--accent); }
+.trip.manual .dep-arr { margin-left: 0; color: var(--text); font-size: .76rem; line-height: 1.5; }
+.manual-actions { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.manual-check { text-decoration: none; color: var(--accent); border-color: var(--accent); }
+.manual-check:hover { color: var(--accent); border-color: var(--accent); }
+.manual-check .icon { width: 14px; height: 14px; }
+.manual-links { font-size: .7rem; }
+.manual-links a { color: var(--text-dim); text-decoration: underline; text-underline-offset: 2px; }
+.manual-links a:hover { color: var(--text); }
 
 /* ---------- nearest / walk strip ---------- */
 .nearest, .walkstrip {

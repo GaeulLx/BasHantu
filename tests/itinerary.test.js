@@ -300,10 +300,11 @@ test("manual Mid Valley sequence: untimed steps, no end-to-end ETA", () => {
   const ms = manualMidvalleySequence(g);
   assert.ok(ms);
   assert.equal(ms.fully_timed, false);
-  assert.equal(ms.steps.length, 3);
-  assert.match(ms.steps[0], /shuttle/i);
-  assert.match(ms.steps[1], /T789/);
-  assert.match(ms.steps[2], /T788/);
+  assert.equal(ms.label, "Via UM shuttle");
+  assert.equal(ms.steps.length, 5);
+  assert.match(ms.steps[1], /shuttle/i);
+  assert.match(ms.steps[3], /T789/);
+  assert.match(ms.steps[4], /T788/);
   assert.match(ms.note, /no end-to-end ETA/);
   assert.equal(manualMidvalleySequence(null), null);
 });
