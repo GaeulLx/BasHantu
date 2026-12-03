@@ -1,0 +1,101 @@
+{
+  "profiles": {
+    "standard": {
+      "label": "Standard",
+      "description": "Touch 'n Go / regular cashless fare",
+      "kind": "cash",
+      "verification": {
+        "status": "official",
+        "source": "https://mrt.com.my/feeder_bus/t815.htm",
+        "checked": "2026-12-03",
+        "note": "T815 page: 'Normal Fare - Starts from RM1.00, depending on routes'. Not a flat fare; RM1.00 is the floor."
+      }
+    },
+    "pelajar": {
+      "label": "Rapid Pelajar",
+      "description": "50% off cash fare (Malaysian students)",
+      "kind": "concession",
+      "verification": {
+        "status": "unverified",
+        "source": "https://myrapid.com.my/our-products/rapidpelajar/ (Incapsula-blocked 2026-12-03; page cited by team notes)",
+        "checked": "2026-12-03",
+        "note": "The 50% concession rate itself is stated on the official T815/T816 pages (verified), but the Pelajar card's own page could not be fetched today to confirm the card's terms. Treated as unverified for this profile."
+      }
+    },
+    "emas": {
+      "label": "Rapid Emas",
+      "description": "50% off cash fare (Malaysian seniors 60+)",
+      "kind": "concession",
+      "verification": {
+        "status": "official",
+        "source": "MyRapid Rapid Emas Pass FAQ (updated 2025-12-31): '50% off the regular cash fares', Malaysian seniors 60+, covers LRT/Monorail/BRT/MRT/Rapid KL buses/MRT feeder buses",
+        "checked": "2026-12-03",
+        "note": "Fetched via search summary of the official FAQ; the myrapid product page itself was Incapsula-blocked."
+      }
+    },
+    "mesra": {
+      "label": "Rapid Mesra (OKU)",
+      "description": "Free rides for registered Malaysian OKU (JKM)",
+      "kind": "free",
+      "verification": {
+        "status": "unverified",
+        "source": "https://myrapid.com.my/our-products/concession-cards (verified 2026-12-02; Incapsula-blocked on re-check 2026-12-03)",
+        "checked": "2026-12-03",
+        "note": "Free-rides wording came from the official page on 2 Dec; the T815/T816 pages only list the RM0.50 concession fare, which may be what OKU riders pay if the Mesra pass rules differ. Marked unverified until re-checkable."
+      }
+    },
+    "my50": {
+      "label": "MY50 pass",
+      "description": "RM50/30-day unlimited rides (RM0 per trip)",
+      "kind": "pass",
+      "verification": {
+        "status": "unverified",
+        "source": "https://myrapid.com.my/our-products/my50/ (Incapsula-blocked 2026-12-03); price/coverage confirmed 2026-12-02 via concession-cards page",
+        "checked": "2026-12-03",
+        "note": "RM50/30 days/unlimited with per-trip RM0 follows the pass concept; exact current terms (eligibility, purchase channels) unverified today."
+      }
+    }
+  },
+  "fares": [
+    {
+      "route_id": "T815",
+      "route_name": "MRT Phileo Damansara - Universiti Malaya feeder",
+      "category": "rapid-bus-mrtfeeder",
+      "boarding_stop_id": "12000801",
+      "boarding_stop_name": "KOLEJ KEDIAMAN KESEPULUH (KK10)",
+      "alight_stop_id": "12000750",
+      "alight_stop_name": "MRT PHILEO DAMANSARA PINTU A",
+      "fare_type": "starts_from",
+      "normal_fare": 1.0,
+      "normal_fare_note": "Starts from RM1.00 depending on routes (T815 official page wording). Amount shown is the floor, not a quoted flat price.",
+      "concession_fare": 0.5,
+      "child_policy": "Under 7 free",
+      "payment": "Cashless only (Touch 'n Go)",
+      "source": "https://mrt.com.my/feeder_bus/t815.htm",
+      "last_checked": "2026-12-03",
+      "verification": "official"
+    },
+    {
+      "route_id": "T816",
+      "route_name": "MRT Phileo Damansara - SS2/PJ feeder",
+      "category": "rapid-bus-mrtfeeder",
+      "boarding_stop_id": "12000750",
+      "alight_stop_id": "12000750",
+      "fare_type": "starts_from",
+      "normal_fare": 1.0,
+      "normal_fare_note": "Starts from RM1.00 depending on routes (T816 official page wording).",
+      "concession_fare": 0.5,
+      "child_policy": "Under 7 free",
+      "payment": "Cashless only (Touch 'n Go)",
+      "source": "https://mrt.com.my/feeder_bus/t816.htm",
+      "last_checked": "2026-12-03",
+      "verification": "official"
+    }
+  ],
+  "notes": [
+    "Concession (RM0.50): seniors, students, and JKM-registered OKU; ID may be shown when boarding. Source: T815/T816 official pages.",
+    "Rapid Mesra free-rides and MY50 pass terms could not be re-verified on 2026-12-03 (myrapid.com.my bot-blocked); figures follow the 2026-12-02 check of the concession-cards page.",
+    "MY50: RM50 per 30 days, unlimited rides — each trip RM0 with the pass.",
+    "Fares are estimates for planning; check Rapid KL for official fares."
+  ]
+}
