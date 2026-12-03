@@ -99,6 +99,10 @@ npx wrangler deploy                      # deploy worker + page + cron
 
 **No secrets are needed:** the GTFS feeds are public, D1's database id is a resource identifier (not a credential), and Cloudflare auth lives in the user's wrangler config outside the repo. `.gitignore` covers `.env*`, `.dev.vars`, keys, `node_modules`, `.wrangler/`, cached feeds (`snapshots/`), and database exports (`data-backup-*.sql`).
 
+## Production releases
+
+Cloudflare Workers Builds uses the GitHub `main` branch for production. Check the build result and the public site after a push. Apply any D1 schema migrations separately through the database owner.
+
 ## Privacy
 
 No accounts, no login, no analytics. Fare-profile selection and expense history stay in the browser's localStorage — never uploaded. The recorder stores only bus positions and plates from the public feed (operator data, not personal data). "Reset all local data" is one tap away in Settings.
