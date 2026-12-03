@@ -237,6 +237,32 @@ button.danger-outline { background: transparent; color: var(--red); border: 1px 
   background: var(--navy-700);
 }
 .nearest .nk { color: var(--green); font-weight: 700; margin-right: 4px; }
+.walkstrip {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px;
+  padding: 10px 14px; margin-bottom: 6px; border-radius: 10px;
+  background: var(--navy-700); font-size: .78rem; color: var(--text-dim);
+}
+.walkstrip .ws-label { color: var(--amber); font-weight: 700; }
+.walkstrip .ws-time { font-size: 1rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.walkstrip .ws-vs { color: var(--text-faint); }
+
+/* map */
+.mapbox { margin-top: 12px; }
+.maptools { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.maptools .ghostb.active { border-color: var(--green); color: var(--green); }
+#map {
+  height: 220px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--navy-700); z-index: 0;
+}
+.mapnote { font-size: .62rem; color: var(--text-faint); margin-top: 6px; line-height: 1.5; }
+.mapnote a { color: var(--text-dim); }
+/* keep Leaflet's default light popup legible on dark UI */
+.leaflet-container { background: var(--navy-700); }
+.leaflet-control-attribution {
+  background: rgba(7, 11, 20, .8) !important; color: var(--text-faint) !important;
+  font-size: 10px !important;
+}
+.leaflet-control-attribution a { color: var(--text-dim) !important; }
 
 /* dialog */
 dialog {

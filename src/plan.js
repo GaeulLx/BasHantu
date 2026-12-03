@@ -9,7 +9,7 @@
 // stops (400 m, then 800 m, then 1.2 km rings) and the search runs
 // across the 5 nearest pickup and destination stops.
 
-import { snapToStops, nearestStops, walkSec } from "./nearby.js";
+import { snapToStops, nearestStops, walkSec, compareWalkOption } from "./nearby.js";
 
 const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
 const WEEKDAY_FULL = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -435,6 +435,14 @@ export async function handlePlanCoords(request, env) {
   ranked.sort((a, b) => a.total_min - b.total_min);
   const shown = ranked.slice(0, 4);
 
+  // walk-only comparison: straight-line walk vs best bus door-to-door.
+  // If walking wins (or is within ~5 min), the UI must not present a
+  // green Wait verdict for a slower bus.
+  const walkOpt = compareWalkOption(
+    flat, flon, tlat, tlon,
+    shown.length ? shown[0].total_min : null
+  );
+
   // deadline + verdict (door-to-door including walk legs)
   let deadlineSec = null;
   if (deadlineStr && /^\d{1,2}:\d{2}$/.test(deadlineStr)) {
@@ -447,7 +455,13 @@ export async function handlePlanCoords(request, env) {
 
   let verdict = null;
   let reason = null;
-  if (deadlineSec != null && shown.length) {
+  if (walkOpt.walking_faster) {
+    // walking wins or ties the best bus option: never a green Wait
+    verdict = "Consider walking";
+    reason = walkOpt.bus_min != null
+      ? `Walking may be faster: about ${walkOpt.walk_min} min (straight-line, approximate) vs the best bus at ${walkOpt.bus_min} min door-to-door.`
+      : walkOpt.walking_note;
+  } else if (deadlineSec != null && shown.length) {
     const best = shown[0];
     const arrival = nowSecOfDay + best.total_min * 60;
     if (arrival <= deadlineSec + 240) {
@@ -474,6 +488,7 @@ export async function handlePlanCoords(request, env) {
     deadline: deadlineStr ?? null,
     verdict,
     reason,
+    walk: walkOpt,
     routes: shown,
     total_candidates: ranked.length,
     note: "Direct routes only (no transfers), searched across the 5 nearest pickup and destination stops. Walk distances/times are straight-line approximations (4.5 km/h). Times are estimates.",

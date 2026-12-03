@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0b1220">
 <title>Bas Hantu — T815 KK10 → Phileo</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/vendor/leaflet.css">
 </head>
 <body>
 <header>
@@ -38,6 +39,15 @@
       <div class="row">
         <input type="time" id="plan-deadline" autocomplete="off">
         <button class="primary" id="plan-go" onclick="planJourney()">Plan</button>
+      </div>
+      <div class="mapbox">
+        <div class="maptools">
+          <button class="ghostb sm" id="pin-pickup-btn" onclick="setPinMode('pickup')">📍 Pin pickup</button>
+          <button class="ghostb sm" id="pin-dest-btn" onclick="setPinMode('destination')">📍 Pin destination</button>
+          <button class="ghostb sm" onclick="useMyLocation()">📍 Use my location</button>
+        </div>
+        <div id="map"></div>
+        <div class="mapnote">Tap the map to drop the selected pin. Map tiles © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors. Coordinates stay in your browser.</div>
       </div>
     </div>
 
@@ -148,6 +158,8 @@
   </div>
 </dialog>
 
+<script src="/vendor/leaflet.js"></script>
 <script src="/app.js"></script>
+
 </body>
 </html>

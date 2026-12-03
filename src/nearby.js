@@ -72,3 +72,29 @@ export function nearestStops(lat, lon, stops, n = 5) {
     .sort((a, b) => a.dist_m - b.dist_m)
     .slice(0, n);
 }
+
+/**
+ * Compare walking straight-line vs the best bus door-to-door option.
+ * walk: minutes for the direct pickup->destination straight line.
+ * busMin: best ranked door-to-door bus total (walk+wait+ride+walk), or
+ * null when no bus option exists.
+ * Returns { walk_min, bus_min, walking_faster, walking_note }.
+ * "Within ~5 min" counts as walking-faster so the UI never gives a
+ * green Wait verdict for a bus that's no better than walking.
+ */
+export function compareWalkOption(lat1, lon1, lat2, lon2, busMin) {
+  const dist = haversineM(lat1, lon1, lat2, lon2);
+  const walkMin = Math.max(1, Math.round(walkSec(dist) / 60));
+  const walkingFaster =
+    busMin == null ? dist <= 1200 : walkMin <= busMin + 5;
+  const note = walkingFaster
+    ? `Walking may be faster: about ${walkMin} min (straight-line, approximate).`
+    : null;
+  return {
+    walk_min: walkMin,
+    walk_dist_m: Math.round(dist),
+    bus_min: busMin,
+    walking_faster: walkingFaster,
+    walking_note: note,
+  };
+}

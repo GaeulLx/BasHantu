@@ -1,19 +1,23 @@
 // Bas Hantu — page-logic integration tests for the destination bug.
 //
-// Drives the SAME flow the page uses (destination resolution -> API
-// call -> render) against the real deployed API, using a headless
-// DOM stub. Written BEFORE the fix: these tests fail against the
-// current page logic (destination must be a selected stop; the
-// coordinate path is never called; the page renders a dead end for
-// non-shareable destinations).
+// Time-dependent assertions run against SAVED FIXTURES (tests/fixtures/)
+// captured from the real API, so they are stable regardless of when the
+// test runs. The destination-resolution logic (which drives which API
+// path is called) is exercised live, but its assertions are
+// time-independent (which endpoint, error states).
 //
 // Run: node --test tests/plan-page.test.js
-// Requires the deployed API (BASE_URL) to be reachable.
 
 import assert from "node:assert";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 
 const BASE_URL = "https://bashantu-recorder.luoxuanwong0628.workers.dev";
+const FIXTURES = new URL("./fixtures/", import.meta.url);
+
+function loadFixture(name) {
+  return JSON.parse(readFileSync(new URL(name, FIXTURES), "utf8"));
+}
 
 // --- minimal DOM stub driving the page's render contract ---
 function makeDom() {
@@ -120,16 +124,16 @@ test("CASE A (pre-fix fails): KK10 -> KL SENTRAL stop renders a dead end", async
   assert.match(out.verdict, /No direct bus found/);
 });
 
-test("CASE A (post-fix passes): KK10 -> KL SENTRAL via coordinate path never dead-ends", async () => {
-  const out = await planJourneyFixed(KK10_STOP, KL_SENTRAL_STOP);
+test("CASE A (post-fix, fixture): KK10 -> KL SENTRAL never dead-ends", async () => {
+  // fixture captured from /api/plan-coords: stable across time
+  const d = loadFixture("kk10-klsentral.json");
+  const out = await renderPlanInto(d);
   assertNeverDeadEnd(out, "case A");
-  // KK10 and KL Sentral share no direct route, but the coordinate path
-  // must still produce nearest-stops info and a verdict (not routes: 0
-  // with a blank screen). Routes may legitimately be 0 here, but then
-  // the reason names the nearest pickup stop.
   if (out.nRoutes === 0) {
     assert.match(out.reason || "", /nearest pickup stop/i, "case A zero-route reason must name nearest stop");
   }
+  // walk comparison present and honest (straight-line, approximate)
+  assert.ok(d.walk && d.walk.walk_min > 0);
 });
 
 test("CASE B (pre-fix fails): 600m-from-stop destination cannot even be planned", async () => {
@@ -139,13 +143,14 @@ test("CASE B (pre-fix fails): 600m-from-stop destination cannot even be planned"
   assert.match(out.verdict, /Pick both stops/); // documents the bug
 });
 
-test("CASE B (post-fix passes): 600m-from-stop destination via coordinate path", async () => {
-  const out = await planJourneyFixed(KK10_STOP, POINT_600M);
+test("CASE B (post-fix, fixture): 600m destination -> ranked options + walk strip", async () => {
+  const d = loadFixture("kk10-600m.json");
+  const out = await renderPlanInto(d);
   assertNeverDeadEnd(out, "case B");
-  // destination within 800m ring of stops: should get ranked route
-  // options or a partial option with walk info
-  assert.ok(out.nRoutes > 0 || /nearest|walk/i.test(out.reason || ""),
-    "case B: expected ranked routes or a partial option with walk info");
+  assert.ok(out.nRoutes > 0, "case B: ranked route options");
+  assert.ok(d.walk && d.walk.walk_min >= 10 && d.walk.walk_min <= 12);
+  assert.ok(d.pickup?.stops?.length && d.destination?.stops?.length,
+    "case B: nearest stops for both ends");
 });
 
 test("CASE C (pre-fix fails): >1.2km destination cannot be entered", async () => {
@@ -153,9 +158,20 @@ test("CASE C (pre-fix fails): >1.2km destination cannot be entered", async () =>
   assert.match(out.verdict, /Pick both stops/); // documents the bug
 });
 
-test("CASE C (post-fix passes): >1.2km destination gets an explicit explanation", async () => {
-  const out = await planJourneyFixed(KK10_STOP, POINT_NOWHERE);
+test("CASE C (post-fix, fixture): >1.2km destination gets an explicit explanation", async () => {
+  const d = loadFixture("kk10-nowhere.json");
+  const out = await renderPlanInto(d);
   assertNeverDeadEnd(out, "case C");
   assert.match(out.verdict, /No bus stop nearby|Consider Grab/);
   assert.match(out.reason || "", re12km);
+});
+
+test("verdict guard (fixture): walking-faster cases never show Wait", async () => {
+  for (const name of ["kk10-600m.json", "kk10-klsentral.json", "kk10-nowhere.json"]) {
+    const d = loadFixture(name);
+    if (d.walk?.walking_faster) {
+      assert.notEqual(d.verdict, "Wait", `${name}: must not show Wait when walking wins`);
+      assert.match(d.verdict, /walk|Grab|No bus stop/i, `${name}: verdict ${d.verdict}`);
+    }
+  }
 });

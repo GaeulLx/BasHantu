@@ -95,6 +95,71 @@ function attachAutocomplete(inputId, acId, setter) {
 attachAutocomplete("from-input", "from-ac", (v) => { planFrom = v; });
 attachAutocomplete("to-input", "to-ac", (v) => { planTo = v; });
 
+/* ---------- map pin (Leaflet, bundled; tiles optional) ---------- */
+let map = null;
+let pinMode = null;           // 'pickup' | 'destination' | null
+let pickupMarker = null;
+let destMarker = null;
+
+function setPinMode(mode) {
+  pinMode = pinMode === mode ? null : mode;
+  for (const [m, id] of [["pickup", "pin-pickup-btn"], ["destination", "pin-dest-btn"]]) {
+    document.getElementById(id).classList.toggle("active", pinMode === m);
+  }
+  if (pinMode) {
+    document.querySelector(".mapnote").textContent =
+      pinMode === "pickup" ? "Tap the map to set your PICKUP point." : "Tap the map to set your DESTINATION.";
+  } else {
+    document.querySelector(".mapnote").textContent = "Select a pin button first, then tap the map. Coordinates stay in your browser.";
+  }
+}
+
+function setPointFromMap(lat, lon, which) {
+  const label = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+  if (which === "pickup") {
+    planFrom = { lat, lon, name: label };
+    document.getElementById("from-input").value = label;
+    if (pickupMarker) map.removeLayer(pickupMarker);
+    pickupMarker = L.marker([lat, lon], { title: "Pickup" }).addTo(map);
+  } else {
+    planTo = { lat, lon, name: label };
+    document.getElementById("to-input").value = label;
+    if (destMarker) map.removeLayer(destMarker);
+    destMarker = L.marker([lat, lon], { title: "Destination" }).addTo(map);
+  }
+}
+
+function useMyLocation() {
+  // on tap only; coordinates never leave the browser
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      setPointFromMap(pos.coords.latitude, pos.coords.longitude, "pickup");
+      map.setView([pos.coords.latitude, pos.coords.longitude], 15);
+    },
+    () => {},
+    { enableHighAccuracy: true, timeout: 8000 }
+  );
+}
+
+function initMap() {
+  const mapEl = document.getElementById("map");
+  if (!mapEl || typeof L === "undefined") return; // Leaflet failed to load: planner still works via search/coords
+  try {
+    map = L.map(mapEl, { attributionControl: true }).setView([3.1299, 101.6505], 14);
+    // OSM tiles; if tiles fail, the map pane stays blank but the app keeps working
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
+    map.on("click", (e) => {
+      if (!pinMode) return;
+      setPointFromMap(e.latlng.lat, e.latlng.lng, pinMode);
+    });
+  } catch { map = null; }
+}
+initMap();
+
 async function planJourney() {
   const from = resolvePoint(planFrom, document.getElementById("from-input").value);
   const to = resolvePoint(planTo, document.getElementById("to-input").value);
@@ -156,8 +221,10 @@ function renderPlan(d, vEl, rEl, sEl) {
     return;
   }
   const isWait = d.verdict === "Wait";
+  const isGrab = d.verdict === "Consider Grab";
+  const isWalk = d.verdict === "Consider walking";
   vEl.classList.remove("hidden");
-  vEl.className = "verdict " + (isWait ? "wait" : d.verdict === "Consider Grab" ? "grab" : "info");
+  vEl.className = "verdict " + (isWait ? "wait" : (isGrab || isWalk) ? "grab" : "info");
   vEl.querySelector(".v").textContent = d.verdict;
   vEl.querySelector(".r").textContent = d.reason ?? "";
 
@@ -196,6 +263,18 @@ function renderPlan(d, vEl, rEl, sEl) {
   }
   if (near.length) {
     rEl.innerHTML = near.join("") + rEl.innerHTML;
+  }
+
+  // walk comparison strip (coordinate mode): always visible when present
+  if (d.walk && !d.error) {
+    const w = d.walk;
+    const strip = `<div class="walkstrip">
+      <span class="ws-label">🚶 Walking</span>
+      <span class="ws-time">${esc(w.walk_min)} min</span>
+      <span class="ws-dist">${esc(w.walk_dist_m)} m straight-line · approximate</span>
+      ${w.bus_min != null ? `<span class="ws-vs">vs bus ${esc(w.bus_min)} min door-to-door</span>` : ""}
+    </div>`;
+    rEl.innerHTML = strip + rEl.innerHTML;
   }
 
   sEl.textContent = d.total_candidates > (d.routes?.length ?? 0)
