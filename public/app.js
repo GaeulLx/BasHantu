@@ -27,17 +27,34 @@ function showTab(tab) {
 }
 
 /* ---------- journey planner ---------- */
-let planFrom = null; // {stop_id, name}
-let planTo = null;
+let planFrom = null; // {stop_id, name, lat, lon}
+let planTo = null;   // {stop_id, name, lat, lon} or {name, lat, lon}
 let acTimer = null;
 
 function goPlan(fromId, toId) {
-  // quick trip: prefill the planner and run
+  // quick trip: resolve both stops to coordinates and run the
+  // coordinate planner (same path as manual planning)
   planFrom = null;
   planTo = null;
-  document.getElementById("from-input").value = "";
-  document.getElementById("to-input").value = "";
-  planJourney(fromId, toId);
+  planJourney();
+}
+
+// A destination may be a stop (has lat/lon from search) or a typed
+// coordinate. Stops resolve to their coordinates; the planner always
+// uses the coordinate path so non-stop destinations work.
+function resolvePoint(sel, typedText) {
+  if (sel && sel.lat != null && sel.lon != null) {
+    return { lat: sel.lat, lon: sel.lon, label: sel.name };
+  }
+  // typed "3.1298, 101.6505" style input
+  const m = (typedText || "").match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+  if (m) {
+    const lat = +m[1], lon = +m[2];
+    if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+      return { lat, lon, label: `${lat.toFixed(4)}, ${lon.toFixed(4)}` };
+    }
+  }
+  return null;
 }
 
 function attachAutocomplete(inputId, acId, setter) {
@@ -53,13 +70,15 @@ function attachAutocomplete(inputId, acId, setter) {
         const r = await fetch("/api/stops?q=" + encodeURIComponent(q));
         const d = await r.json();
         ac.innerHTML = (d.stops || []).map(s =>
-          `<div class="ac-item" data-id="${esc(s.stop_id)}">${esc(s.name)}</div>`
+          `<div class="ac-item" data-id="${esc(s.stop_id)}" data-lat="${esc(s.lat)}" data-lon="${esc(s.lon)}">${esc(s.name)}</div>`
         ).join("");
         ac.classList.toggle("hidden", !d.stops?.length);
         for (const el of ac.querySelectorAll(".ac-item")) {
           el.onclick = () => {
-            const id = el.dataset.id;
-            setter({ stop_id: id, name: el.textContent });
+            setter({
+              stop_id: el.dataset.id, name: el.textContent,
+              lat: +el.dataset.lat, lon: +el.dataset.lon,
+            });
             input.value = el.textContent;
             ac.classList.add("hidden");
           };
@@ -76,9 +95,9 @@ function attachAutocomplete(inputId, acId, setter) {
 attachAutocomplete("from-input", "from-ac", (v) => { planFrom = v; });
 attachAutocomplete("to-input", "to-ac", (v) => { planTo = v; });
 
-async function planJourney(forceFrom, forceTo) {
-  const from = forceFrom || (planFrom && planFrom.stop_id);
-  const to = forceTo || (planTo && planTo.stop_id);
+async function planJourney() {
+  const from = resolvePoint(planFrom, document.getElementById("from-input").value);
+  const to = resolvePoint(planTo, document.getElementById("to-input").value);
   const dl = document.getElementById("plan-deadline").value;
   const go = document.getElementById("plan-go");
   const vEl = document.getElementById("plan-verdict");
@@ -89,7 +108,8 @@ async function planJourney(forceFrom, forceTo) {
     vEl.classList.remove("hidden");
     vEl.className = "verdict info";
     vEl.querySelector(".v").textContent = "Pick both stops";
-    vEl.querySelector(".r").textContent = "Search and select your start and destination stops.";
+    vEl.querySelector(".r").textContent =
+      "Search and select a stop, or type coordinates like 3.1298, 101.6505.";
     rEl.innerHTML = "";
     sEl.classList.add("hidden");
     return;
@@ -104,9 +124,12 @@ async function planJourney(forceFrom, forceTo) {
   sEl.classList.remove("hidden");
   sEl.textContent = "Planning…";
   try {
-    const q = new URLSearchParams({ from, to });
+    // ALWAYS the coordinate path: works for stops and non-stop points
+    const q = new URLSearchParams({
+      flat: from.lat, flon: from.lon, tlat: to.lat, tlon: to.lon,
+    });
     if (dl) q.set("deadline", dl);
-    const r = await fetch("/api/plan?" + q);
+    const r = await fetch("/api/plan-coords?" + q);
     if (!r.ok) {
       let msg = `API error (${r.status})`;
       try { const j = await r.json(); if (j.error) msg = j.error; } catch {}
@@ -142,8 +165,12 @@ function renderPlan(d, vEl, rEl, sEl) {
     <div class="trip planroute">
       <div class="t-top">
         <div><span class="route-chip sm">${esc(c.route_id)}</span>
-             <span class="rname">${esc(c.name)}</span></div>
+             <span class="rname">${esc(c.board_stop?.name ?? "")}</span></div>
         ${c.departures[0] ? `<div class="t-time">${esc(c.departures[0].board_at_hm)}</div>` : ""}
+      </div>
+      <div class="t-detail">
+        ${c.walk_to_min ? `Walk ${esc(c.walk_to_min)} min to board · ` : ""}door-to-door ~${esc(c.total_min)} min
+        ${c.walk_from_min ? ` · plus ${esc(c.walk_from_min)} min walk at the end` : ""}
       </div>
       <div class="deps">${c.departures.map(dep => `
         <div class="dep">
@@ -153,16 +180,34 @@ function renderPlan(d, vEl, rEl, sEl) {
           ${dep.seen_age_sec != null ? `<span class="dep-seen">seen ${esc(dep.seen_age_sec)}s ago</span>` : ""}
         </div>`).join("")}
       </div>
-      ${c.headwayLabel ? "" : ""}
     </div>`).join("");
 
-  sEl.textContent = d.total_candidates > d.routes.length
+  // nearest stops around each endpoint (coordinate mode)
+  const near = [];
+  if (d.pickup?.stops?.length) {
+    near.push(`<div class="nearest"><span class="nk">Near pickup</span> ` +
+      d.pickup.stops.slice(0, 3).map(s =>
+        `${esc(s.name)} (${esc(s.dist_m)} m, ${esc(s.walk_min)} min walk)`).join(" · ") + "</div>");
+  }
+  if (d.destination?.stops?.length) {
+    near.push(`<div class="nearest"><span class="nk">Near destination</span> ` +
+      d.destination.stops.slice(0, 3).map(s =>
+        `${esc(s.name)} (${esc(s.dist_m)} m, ${esc(s.walk_min)} min walk)`).join(" · ") + "</div>");
+  }
+  if (near.length) {
+    rEl.innerHTML = near.join("") + rEl.innerHTML;
+  }
+
+  sEl.textContent = d.total_candidates > (d.routes?.length ?? 0)
     ? `${d.total_candidates} direct routes found — showing the next ${d.routes.length}.`
     : "";
   sEl.classList.toggle("hidden", !sEl.textContent);
-  // no candidates: friendly empty state instead of blank list
+  // no candidates: never an empty result — show the reason and, when
+  // the API provides them, the nearest pickup stops as the partial option
   if (!d.routes?.length && !d.error) {
-    rEl.innerHTML = `<div class="empty">No direct route found. Transfers are out of scope — try a stop pair on the same corridor.</div>`;
+    rEl.innerHTML =
+      (near.length ? near.join("") : "") +
+      `<div class="empty">${esc(d.reason || "No direct route found — see the nearest stops above, or consider Grab.")}</div>`;
   }
 }
 

@@ -231,6 +231,12 @@ button.danger-outline { background: transparent; color: var(--red); border: 1px 
 .dep-t { font-weight: 700; font-variant-numeric: tabular-nums; width: 42px; }
 .dep-arr { color: var(--text-dim); margin-left: auto; }
 .dep-seen { color: var(--text-faint); font-size: .66rem; }
+.nearest {
+  font-size: .72rem; color: var(--text-dim); line-height: 1.6;
+  padding: 8px 12px; margin-bottom: 6px; border-radius: 10px;
+  background: var(--navy-700);
+}
+.nearest .nk { color: var(--green); font-weight: 700; margin-right: 4px; }
 
 /* dialog */
 dialog {
