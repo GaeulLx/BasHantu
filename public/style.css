@@ -149,6 +149,7 @@ button:disabled { cursor: default; }
    never reach under the swap control */
 
 .stop-row { display: flex; gap: 12px; align-items: flex-start; position: relative; }
+.stop-stack { gap: 6px; }
 .stop-dot {
   width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--text-dim);
   background: var(--surface); flex: none; margin-top: 40px;
@@ -156,15 +157,11 @@ button:disabled { cursor: default; }
 .stop-dot.dest { border-color: var(--accent); background: var(--accent); }
 .stop-field-wrap { flex: 1; min-width: 0; }
 .stop-label { margin: 0 0 4px; }
-/* swap lives in the gutter, vertically centered between the two fields.
-   The spacer keeps a real 44px slot so the button can never clip or
-   overlap the To label/input; right edge aligns with the gutter. */
-.swap-mid {
-  position: relative; height: 44px; margin: 2px 0;
-  display: flex; align-items: center; justify-content: flex-end;
-}
+/* swap sits right of the To label: no overlap, no dedicated spacer */
+.to-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.to-head .stop-label { margin: 0; }
 .swap-btn {
-  position: static; z-index: 2;
+  z-index: 2; flex: none;
   width: 44px; height: 44px; min-height: 44px; border-radius: 50%;
   background: var(--surface-2); border: 1px solid var(--rule); color: var(--text-dim);
   display: inline-flex; align-items: center; justify-content: center;
@@ -272,6 +269,8 @@ button:disabled { cursor: default; }
   .stopfield input { font-size: .84rem; }
   .stopfield input::placeholder { color: var(--text-faint); font-size: .8rem; }
   .planbox { padding: 13px; }
+  /* swap beside To label stays on one line at 320px */
+  .to-head .swap-btn { width: 40px; height: 40px; min-height: 40px; }
 }
 
 /* manual alternative journey card: mode chips + visible actions */

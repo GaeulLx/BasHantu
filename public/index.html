@@ -134,15 +134,15 @@
                 </div>
               </div>
             </div>
-            <div class="swap-mid">
-              <button class="swap-btn" id="swap-btn" onclick="swapEndpoints()" aria-label="Swap from and to">
-                <svg class="icon" aria-hidden="true"><use href="#i-swap"/></svg>
-              </button>
-            </div>
             <div class="stop-row stop-row-between">
               <span class="stop-dot dest" aria-hidden="true"></span>
               <div class="stop-field-wrap">
-                <label class="stop-label" for="to-input">To</label>
+                <div class="to-head">
+                  <label class="stop-label" for="to-input">To</label>
+                  <button class="swap-btn" id="swap-btn" onclick="swapEndpoints()" aria-label="Swap from and to">
+                    <svg class="icon" aria-hidden="true"><use href="#i-swap"/></svg>
+                  </button>
+                </div>
                 <div class="stopfield">
                   <input id="to-input" type="text" placeholder="Search a place or stop…" autocomplete="off">
                   <div class="ac hidden" id="to-ac"></div>
