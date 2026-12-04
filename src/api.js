@@ -9,6 +9,7 @@
 // 12000801, sequence 14), alight Phileo (stop 12000750, sequence 28).
 
 import { parseDeadlineSec } from "./featured.js";
+import { safeRead } from "./db.js";
 
 export const BOARDING_STOP_ID = "12000801"; // KOLEJ KEDIAMAN KESEPULUH (KK10)
 export const BOARDING_SEQ = 14;
@@ -184,9 +185,16 @@ export function statusFor(found, proj, snapshotInfo) {
 export async function handleT815(request, env) {
   const url = new URL(request.url);
   const deadlineStr = url.searchParams.get("deadline"); // "HH:MM"
-  const cfgRow = await env.DB.prepare(
-    "SELECT value, updated_ts FROM app_config WHERE key = 't815_static'"
-  ).first();
+  const cfgRow = await safeRead(() =>
+    env.DB.prepare("SELECT value, updated_ts FROM app_config WHERE key = 't815_static'").first()
+  );
+  if (cfgRow === null) {
+    // D1 erroring: degrade explicitly, never a ghost verdict
+    return Response.json({
+      error: "Live data temporarily unavailable",
+      reason: "D1 read failed — timetable and live status unavailable. Try again shortly.",
+    }, { status: 503 });
+  }
   if (!cfgRow) {
     return Response.json({ error: "timetable not loaded" }, { status: 503 });
   }
@@ -194,10 +202,90 @@ export async function handleT815(request, env) {
   const nowSec = Math.floor(Date.now() / 1000);
 
   // recorder health: any successful mrtfeeder poll within 5 min?
-  const lastOk = await env.DB.prepare(
-    `SELECT MAX(poll_ts) AS t FROM polls WHERE category = 'rapid-bus-mrtfeeder' AND ok = 1`
-  ).first();
-  const hasRecentData = lastOk && lastOk.t && lastOk.t <= nowSec && nowSec - lastOk.t < 300;
+  const lastOk = await safeRead(() =>
+    env.DB.prepare(
+      `SELECT MAX(poll_ts) AS t FROM polls WHERE category = 'rapid-bus-mrtfeeder' AND ok = 1`
+    ).first()
+  );
+  const hasRecentData = lastOk !== null && lastOk && lastOk.t && lastOk.t <= nowSec && nowSec - lastOk.t < 300;
+
+  // Live per-trip sightings come from the route_status row the cron
+  // precomputes each minute (one 1-row read) — the legacy behavior is
+  // identical: freshest sighting under 5 min old, projected onto the
+  // trip's stop sequence for delay / near / next. A D1 error, a missing
+  // row (precompute has not run yet), or a row older than 3 minutes
+  // degrades every trip to Insufficient data.
+  const statusRow = await safeRead(() =>
+    env.DB.prepare("SELECT status FROM route_status WHERE route_key = 't815'").first()
+  );
+  const d1Unavailable = lastOk === null || statusRow === null;
+  let live = {};
+  let staleNote = d1Unavailable
+    ? "Live data temporarily unavailable — showing timetable only."
+    : null;
+  if (statusRow && !d1Unavailable) {
+    const pre = JSON.parse(statusRow.status);
+    live = pre.live ?? {};
+    if (nowSec - (pre.computed_ts ?? 0) > 180) {
+      staleNote = "Live data temporarily unavailable (last update " +
+        Math.round((nowSec - pre.computed_ts) / 60) + " min ago) — showing timetable only.";
+      live = {};
+    }
+  }
+
+  // timetable validity: calendar covers a fixed window; past it the
+  // "no trips" answer is about our data, not the operator's service.
+  const calEnd = cfg.calendar.reduce(
+    (mx, c) => (c.end_date > mx ? c.end_date : mx), "00000000"
+  );
+  const calEndHM = `${calEnd.slice(0, 4)}-${calEnd.slice(4, 6)}-${calEnd.slice(6, 8)}`;
+
+  // ---- tomorrow mode: timetable-only for the next service day ----
+  if (url.searchParams.get("day") === "tomorrow") {
+    const tomorrowSec = nowSec + 86400;
+    const tTrips = nextTrips(cfg, tomorrowSec, 5);
+    const detailedT = tTrips.map((t) => ({
+      trip_id: t.trip_id,
+      sched_arrive_kk10: t.sched_arrive_kk10,
+      sched_arrive_kk10_hm: fmtHM(t.sched_arrive_kk10),
+      sched_arrive_phileo: t.sched_arrive_phileo,
+      sched_arrive_phileo_hm: fmtHM(t.sched_arrive_phileo),
+      eta_arrive_kk10_hm: fmtHM(t.sched_arrive_kk10),
+      status: "Scheduled (timetable only)",
+      board_at: t.sched_arrive_kk10,
+      arrival_at: t.sched_arrive_phileo,
+      delay_min: null,
+      passed_kk10: false,
+      bus_near: null,
+      bus_next: null,
+      bus_seen_age_sec: null,
+    }));
+    const parsed = parseDeadlineSec(deadlineStr, 0); // vs midnight: no past wrap
+    const dlSec = parsed ? parsed.sec : null;
+    const withinDl = dlSec != null
+      ? detailedT.find((t) => t.arrival_at <= dlSec)
+      : detailedT[0];
+    return Response.json({
+      now_ts: nowSec,
+      day: "tomorrow",
+      deadline: deadlineStr ?? null,
+      service_note: "T815 is a one-way loop; no direct alternative bus on this route",
+      timetable_valid_to: calEndHM,
+      verdict: withinDl ? "Scheduled option (tomorrow)" : "No more buses tomorrow",
+      reason: withinDl
+        ? `Tomorrow's timetable lists a bus at KK10 around ${withinDl.sched_arrive_kk10_hm}, reaching Phileo around ${withinDl.sched_arrive_phileo_hm} (timetable only — no live tracking for tomorrow).`
+        : "Tomorrow's timetable has no more trips reaching KK10 after that time.",
+      trips: detailedT,
+      stop_options: cfg.stops.map(({ stop_id, name }) => ({ stop_id, name })),
+      data: {
+        live_source: "timetable only",
+        recorder_live: false,
+        timetable_only: true,
+        tomorrow: true,
+        timetable_updated_ts: cfgRow.updated_ts,
+      },
+    });
+  }
 
   // Fetch more than needed: trips whose live bus has already passed KK10
   // (a delayed running bus whose scheduled time was minutes ago) must be
@@ -206,13 +294,16 @@ export async function handleT815(request, env) {
   const trips = nextTrips(cfg, nowSec, 10);
   const detailed = [];
   for (const t of trips) {
-    const found = await findVehicle(env.DB, t.trip_id, nowSec);
-    const proj = found ? projectOntoTrip(cfg, cfg.trips.find((x) => x.trip_id === t.trip_id), found.vehicle) : null;
-    const status = statusFor(found, proj, { hasRecentData });
-    const eta_kk10 = proj && !proj.passed_kk10 && proj.delay_sec
-      ? t.sched_arrive_kk10 + proj.delay_sec
+    const found = live[t.trip_id] ?? null;
+    // degraded (stale precompute row or D1 error) trips are Insufficient
+    // data — a ghost verdict needs live data behind it
+    const status = found
+      ? (hasRecentData ? found.status : "Insufficient data")
+      : (hasRecentData && !staleNote ? "Not detected" : "Insufficient data");
+    const eta_kk10 = found && found.seq <= BOARDING_SEQ && found.delay_sec
+      ? t.sched_arrive_kk10 + found.delay_sec
       : t.sched_arrive_kk10;
-    const passedKk10 = hasRecentData && proj?.passed_kk10;
+    const passedKk10 = hasRecentData && found && found.seq > BOARDING_SEQ;
     // A bus that already passed KK10 cannot be boarded; drop it from the
     // next-buses list (the design says "if the live bus has already passed
     // KK10, say so" — it appears in the list only if still boardable).
@@ -226,11 +317,11 @@ export async function handleT815(request, env) {
       eta_arrive_kk10_hm: fmtHM(eta_kk10),
       status,
       board_at: eta_kk10,
-      arrival_at: t.sched_arrive_phileo + (proj?.delay_sec ?? 0),
-      delay_min: proj ? Math.round(proj.delay_sec / 60) : null,
+      arrival_at: t.sched_arrive_phileo + (found?.delay_sec ?? 0),
+      delay_min: found ? Math.round(found.delay_sec / 60) : null,
       passed_kk10: false,
-      bus_near: proj ? proj.near_stop : null,
-      bus_next: proj ? proj.next_stop : null,
+      bus_near: found ? found.near : null,
+      bus_next: found ? found.next : null,
       bus_seen_age_sec: found ? found.age : null,
     });
     if (detailed.length >= 5) break;
@@ -250,12 +341,6 @@ export async function handleT815(request, env) {
     deadlinePast = parsed.past;
   }
 
-  // timetable validity: calendar covers a fixed window; past it the
-  // "no trips" answer is about our data, not the operator's service.
-  const calEnd = cfg.calendar.reduce(
-    (mx, c) => (c.end_date > mx ? c.end_date : mx), "00000000"
-  );
-  const calEndHM = `${calEnd.slice(0, 4)}-${calEnd.slice(4, 6)}-${calEnd.slice(6, 8)}`;
   const dateNow = malaysiaDateParts(nowSec).date;
   const timetableExpired = dateNow > calEnd;
 
@@ -273,7 +358,7 @@ export async function handleT815(request, env) {
     reason = "Showing next scheduled trips without a deadline.";
   } else if (deadlinePast) {
     verdict = "That time has already passed";
-    reason = `${deadlineStr} is earlier than the current time. Enter a time later today, or tap Check without a deadline to see upcoming buses.`;
+    reason = `${deadlineStr} is earlier than the current time. Did you mean tomorrow?`;
   } else if (best) {
     verdict = "Wait";
     reason = `The bus is estimated to reach Phileo around ${fmtHM(best.arrival_at)}, due by ${fmtHM(deadlineSec)}.`;
@@ -285,10 +370,12 @@ export async function handleT815(request, env) {
       verdict = "No more buses today";
       reason = "The T815 timetable has no more trips reaching KK10 today. The last departure is around 23:30.";
     }
-  } else if (!hasRecentData) {
-    // recorder stale but trips exist: no confident verdict
+  } else if (!hasRecentData || staleNote) {
+    // recorder stale / D1 error, but trips exist: no confident verdict
     verdict = "Live data unavailable — timetable only";
-    reason = `The recorder hasn't seen the feed in the last 5 minutes, so these are scheduled times without live confirmation. Next scheduled bus: ${detailed[0].sched_arrive_kk10_hm}.`;
+    reason = staleNote
+      ? `${staleNote} Next scheduled bus: ${detailed[0].sched_arrive_kk10_hm}.`
+      : `The recorder hasn't seen the feed in the last 5 minutes, so these are scheduled times without live confirmation. Next scheduled bus: ${detailed[0].sched_arrive_kk10_hm}.`;
   } else {
     const nextAny = detailed.find(
       (t) => t.status === "Detected" || t.status === "Delayed"
@@ -319,7 +406,8 @@ export async function handleT815(request, env) {
     trips: detailed,
     stop_options: cfg.stops.map(({ stop_id, name }) => ({ stop_id, name })),
     data: {
-      live_source: "D1 poll_snapshots (recorder)",
+      live_source: "D1 route_status (precomputed by the recorder)",
+      stale_reason: staleNote,
       timetable_updated_ts: cfgRow.updated_ts,
       recorder_live: hasRecentData,
     },

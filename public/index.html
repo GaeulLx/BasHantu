@@ -212,6 +212,10 @@
         <input type="time" id="deadline" autocomplete="off" aria-label="Need to arrive by">
         <button id="go" class="primary" onclick="loadMyBus()">Check</button>
       </div>
+      <div class="dayrow" id="mb-dayrow">
+        <button type="button" id="mb-day-today" class="daybtn on" onclick="setDay('today')">Today</button>
+        <button type="button" id="mb-day-tomorrow" class="daybtn" onclick="setDay('tomorrow')">Tomorrow</button>
+      </div>
       <div class="chips" id="mb-chips"></div>
     </div>
 

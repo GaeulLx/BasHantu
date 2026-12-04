@@ -46,3 +46,16 @@ CREATE INDEX IF NOT EXISTS idx_polls_ts ON polls (poll_ts DESC);
 -- Serves "MAX(poll_ts) WHERE category = ? AND ok = 1" (recorder-health
 -- checks on every API request) without a full scan.
 CREATE INDEX IF NOT EXISTS idx_polls_cat_ts ON polls (category, poll_ts DESC);
+
+-- route_status: ONE row per featured route, written by the cron each
+-- minute right after the poll, holding the precomputed live layer
+-- (per-trip sightings for fixed-trip routes, per-stop last-pass times
+-- for gap routes). API handlers read this single row instead of
+-- re-deriving status from the snapshot window per request — the
+-- snapshot window read (30 rows x ~100 vehicles) then happens once per
+-- minute in the cron, not once per page load.
+CREATE TABLE IF NOT EXISTS route_status (
+  route_key    TEXT PRIMARY KEY,        -- t815 | t789
+  computed_ts  INTEGER NOT NULL,        -- unix seconds, computation time
+  status       TEXT    NOT NULL         -- compact JSON payload
+);

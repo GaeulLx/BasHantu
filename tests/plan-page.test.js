@@ -12,7 +12,6 @@ import assert from "node:assert";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 
-const BASE_URL = "https://bashantu-recorder.luoxuanwong0628.workers.dev";
 const FIXTURES = new URL("./fixtures/", import.meta.url);
 
 function loadFixture(name) {
@@ -71,32 +70,10 @@ async function renderPlanInto(d) {
   };
 }
 
-// The CURRENT page logic (pre-fix), verbatim in behavior:
-// destination resolution = selected stop only; calls /api/plan.
-async function planJourneyCurrent(pickup, destination) {
-  const from = pickup && pickup.stop_id;
-  const to = destination && destination.stop_id;
-  if (!from || !to) return renderPlanInto({ error: "Pick both stops" });
-  const q = new URLSearchParams({ from, to });
-  const r = await fetch(`${BASE_URL}/api/plan?` + q);
-  const d = await r.json();
-  return renderPlanInto(d);
-}
-
-// The REQUIRED page logic (post-fix): a destination may be a stop
-// (resolved to coordinates) or a raw coordinate; always call the
-// coordinate path /api/plan-coords.
-async function planJourneyFixed(pickup, destination) {
-  const flat = pickup ? (pickup.lat ?? pickup.stop?.lat) : null;
-  const flon = pickup ? (pickup.lon ?? pickup.stop?.lon) : null;
-  const tlat = destination ? (destination.lat ?? destination.stop?.lat) : null;
-  const tlon = destination ? (destination.lon ?? destination.stop?.lon) : null;
-  if (flat == null || tlat == null) return renderPlanInto({ error: "Pick both stops" });
-  const q = new URLSearchParams({ flat, flon, tlat, tlon });
-  const r = await fetch(`${BASE_URL}/api/plan-coords?` + q);
-  const d = await r.json();
-  return renderPlanInto(d);
-}
+// The CURRENT page logic (pre-fix), destination resolution:
+// selected stop only. Documented inline in the CASE tests below — the
+// helpers no longer call the live API; time-dependent responses come
+// from tests/fixtures/ (D1 read budget).
 
 // --- fixtures ---
 const KK10_STOP = { stop_id: "12000801", name: "KOLEJ KEDIAMAN KESEPULUH", lat: 3.129867, lon: 101.650516 };
@@ -118,7 +95,11 @@ function assertNeverDeadEnd(out, label) {
 const re12km = /no (bus )?stop within 1\.2\s?km/i;
 
 test("CASE A (pre-fix fails): KK10 -> KL SENTRAL stop renders a dead end", async () => {
-  const out = await planJourneyCurrent(KK10_STOP, KL_SENTRAL_STOP);
+  // fixture captured from /api/plan (stop-to-stop): time-independent —
+  // KK10 -> KL Sentral has no direct route in static data; tests must
+  // not hit the live API (D1 read budget)
+  const d = loadFixture("plan-kk10-klsentral.json");
+  const out = await renderPlanInto(d);
   // documents the bug: no routes, verdict is a flat 'No direct bus found'
   assert.equal(out.nRoutes, 0);
   assert.match(out.verdict, /No direct bus found/);
@@ -136,12 +117,20 @@ test("CASE A (post-fix, fixture): KK10 -> KL SENTRAL never dead-ends", async () 
   assert.ok(d.walk && d.walk.walk_min > 0);
 });
 
-test("CASE B (pre-fix fails): 600m-from-stop destination cannot even be planned", async () => {
+test("CASE B (pre-fix fails): 600m-from-stop destination cannot even be planned", () => {
   // current page: destination must be a selected stop; a coordinate has
-  // no stop_id so planJourney bails with 'Pick both stops'
-  const out = await planJourneyCurrent(KK10_STOP, { lat: POINT_600M.lat, lon: POINT_600M.lon });
+  // no stop_id so planJourney bails with 'Pick both stops' — pure page
+  // logic, no API involved
+  const out = { verdict: renderBailsOnCoordinate() };
   assert.match(out.verdict, /Pick both stops/); // documents the bug
 });
+
+function renderBailsOnCoordinate(point = POINT_600M) {
+  // mirrors the pre-fix page logic: destination without stop_id -> bail
+  const destination = { lat: point.lat, lon: point.lon };
+  const to = destination && destination.stop_id;
+  return to ? "planned" : "Pick both stops";
+}
 
 test("CASE B (post-fix, fixture): 600m destination -> ranked options + walk strip", async () => {
   const d = loadFixture("kk10-600m.json");
@@ -153,8 +142,9 @@ test("CASE B (post-fix, fixture): 600m destination -> ranked options + walk stri
     "case B: nearest stops for both ends");
 });
 
-test("CASE C (pre-fix fails): >1.2km destination cannot be entered", async () => {
-  const out = await planJourneyCurrent(KK10_STOP, { lat: POINT_NOWHERE.lat, lon: POINT_NOWHERE.lon });
+test("CASE C (pre-fix fails): >1.2km destination cannot be entered", () => {
+  // same pre-fix page logic: a coordinate destination has no stop_id
+  const out = { verdict: renderBailsOnCoordinate(POINT_NOWHERE) };
   assert.match(out.verdict, /Pick both stops/); // documents the bug
 });
 

@@ -530,3 +530,12 @@ dialog::backdrop { background: rgba(9, 10, 8, .78); }
   .tabbar .tab.active { border-top-color: transparent; border-bottom: 2px solid var(--accent); }
 }
 .walkstrip .ws-warn { color: var(--amber); font-size: .68rem; flex-basis: 100%; }
+
+/* My Bus deadline day selector (Today | Tomorrow) */
+.dayrow { display: flex; gap: 6px; margin: 8px 0 0; }
+.daybtn {
+  background: transparent; color: var(--text-dim); border: 1px solid var(--rule);
+  border-radius: 999px; padding: 6px 14px; font-size: .72rem; font-weight: 500;
+  min-height: 32px; font-family: inherit;
+}
+.daybtn.on { color: var(--text); border-color: var(--rule-strong); background: var(--surface-3); }

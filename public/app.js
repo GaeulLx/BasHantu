@@ -939,6 +939,7 @@ function badge(status) {
     "Delayed": ["delayed", "Delayed"],
     "Not detected": ["notdetected", "Not detected"],
     "Insufficient data": ["insufficient", "Insufficient data"],
+    "Scheduled (timetable only)": ["insufficient", "Scheduled · timetable only"],
   };
   const [cls, label] = map[status] || ["insufficient", status];
   return `<span class="badge ${cls}">${esc(label)}</span>`;
@@ -960,10 +961,18 @@ function render(d) {
   const isWait = d.verdict === "Wait";
   const isGrab = d.verdict === "Consider Grab";
   const isStale = d.verdict && d.verdict.startsWith("Live data unavailable");
+  const isPast = d.verdict === "That time has already passed";
   v.classList.remove("hidden");
   v.className = "verdict " + (isWait ? "wait" : isGrab ? "grab" : "info");
   v.querySelector(".v").textContent = d.verdict;
   v.querySelector(".r").textContent = d.reason;
+  if (isPast) {
+    v.querySelector(".r").textContent =
+      "That time has already passed. Did you mean tomorrow? Tap Tomorrow below for the timetable-only plan.";
+  } else if (d.day === "tomorrow") {
+    v.querySelector(".r").textContent =
+      (d.reason || "") + " (Timetable only — no live tracking for tomorrow.)";
+  }
 
   // timetable validity notice
   const note = v.querySelector(".note");
@@ -988,11 +997,15 @@ function render(d) {
     `<div class="empty">${esc(d.reason || "No upcoming trips.")}</div>`;
 
   const st = document.getElementById("status");
-  if (d.data && d.data.recorder_live) {
+  if (d.data && d.data.recorder_live && !d.data.stale_reason) {
     st.textContent = "Live — recorder updated a minute ago";
     st.className = "statusline live";
   } else {
-    st.textContent = "Live data unavailable — timetable only";
+    // D1 error or stale precompute: show the reason the API reported
+    // rather than a silent fallthrough
+    st.textContent = d.data && d.data.stale_reason
+      ? d.data.stale_reason
+      : "Live data unavailable — timetable only";
     st.className = "statusline down";
   }
   if (isStale) v.classList.add("stale");
@@ -1115,6 +1128,13 @@ function renderRoute(d) {
   v.className = "verdict " + (isWait ? "wait" : d.verdict === "Consider Grab" ? "grab" : "info");
   v.querySelector(".v").textContent = d.verdict;
   v.querySelector(".r").textContent = d.reason;
+  if (d.verdict === "That time has already passed") {
+    v.querySelector(".r").textContent =
+      "That time has already passed. Did you mean tomorrow? Tap Tomorrow below for the timetable-only plan.";
+  } else if (d.day === "tomorrow") {
+    v.querySelector(".r").textContent =
+      (d.reason || "") + " (Timetable only — no live tracking for tomorrow.)";
+  }
 
   // route-level stat line (gap rule detail for T789)
   if (d.route_detail && d.route_detail.rule === "gap") {
@@ -1158,13 +1178,27 @@ function renderRoute(d) {
     v.className = "verdict grab";
   }
   const st = document.getElementById("status");
-  if (d.data && d.data.recorder_live) {
+  if (d.data && d.data.recorder_live && !d.data.stale_reason) {
     st.textContent = "Live — recorder updated a minute ago";
     st.className = "statusline live";
   } else {
-    st.textContent = "Live data unavailable — timetable only";
+    // D1 error or stale precompute: show the reason the API reported
+    st.textContent = d.data && d.data.stale_reason
+      ? d.data.stale_reason
+      : "Live data unavailable — timetable only";
     st.className = "statusline down";
   }
+}
+
+// Deadline day selector: "today" (default) or "tomorrow" (timetable-only).
+let mbDay = "today";
+
+function setDay(day) {
+  if (mbDay === day) return;
+  mbDay = day;
+  document.getElementById("mb-day-today").classList.toggle("on", day === "today");
+  document.getElementById("mb-day-tomorrow").classList.toggle("on", day === "tomorrow");
+  loadMyBus();
 }
 
 async function load() {
@@ -1190,11 +1224,14 @@ async function load() {
       fromId === cfg.defaultFromId && toId === cfg.defaultToId;
     let r;
     if (isLegacyT815) {
-      const q = dl ? "?deadline=" + encodeURIComponent(dl) : "";
-      r = await fetch("/api/t815" + q);
+      const q = new URLSearchParams();
+      if (dl) q.set("deadline", dl);
+      if (mbDay === "tomorrow") q.set("day", "tomorrow");
+      r = await fetch("/api/t815" + (q.toString() ? "?" + q : ""));
     } else {
       const q = new URLSearchParams({ from_id: fromId, to_id: toId });
       if (dl) q.set("deadline", dl);
+      if (mbDay === "tomorrow") q.set("day", "tomorrow");
       r = await fetch("/api/route/" + myBusRoute + "?" + q);
     }
     const data = await r.json();

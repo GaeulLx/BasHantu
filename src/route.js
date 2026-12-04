@@ -5,8 +5,10 @@
 // watch per the route's rule (fixed-trip vs headway), verdict with the
 // long-way-round guard, and a walk comparison.
 
-import { FEATURED_ROUTES, loopRideSec, isLongWayRound, nearestStopIndex, lastPassTs, classifyGap, GAP_RULE, parseDeadlineSec } from "./featured.js";
-import { serviceRunsOn, findVehicle, projectOntoTrip, statusFor } from "./api.js";
+import { FEATURED_ROUTES, loopRideSec, isLongWayRound, parseDeadlineSec, classifyGap, GAP_RULE } from "./featured.js";
+import { serviceRunsOn } from "./api.js";
+import { classifyGapForStop } from "./precompute.js";
+import { safeRead } from "./db.js";
 
 const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
 
@@ -96,10 +98,22 @@ export async function handleFeaturedRoute(request, env) {
       : stops.find((stop) => String(stop.stop_id) === id);
   };
   const deadlineStr = url.searchParams.get("deadline");
+  // day=tomorrow: timetable-only answer for the NEXT service day — live
+  // GPS cannot exist for tomorrow, so the response is labelled as such
+  const tomorrow = url.searchParams.get("day") === "tomorrow";
 
-  const cfgRow = await env.DB.prepare(
-    "SELECT value, updated_ts FROM app_config WHERE key = ?"
-  ).bind(route.configKey).first();
+  const cfgRow = await safeRead(() =>
+    env.DB.prepare("SELECT value, updated_ts FROM app_config WHERE key = ?")
+      .bind(route.configKey).first()
+  );
+  if (cfgRow === null) {
+    // D1 erroring: degrade to Insufficient data, not a hard 503 — the
+    // breaker reason reaches the rider
+    return Response.json({
+      error: "Live data temporarily unavailable",
+      reason: "D1 read failed — timetable and live status unavailable. Try again shortly.",
+    }, { status: 503 });
+  }
   if (!cfgRow) {
     return Response.json({ error: "timetable not loaded" }, { status: 503 });
   }
@@ -123,16 +137,16 @@ export async function handleFeaturedRoute(request, env) {
   let calendar = raw.calendar ?? [];
   let calendarDates = raw.calendar_dates ?? [];
   if (route.category === "rapid-bus-kl") {
-    const cal = await env.DB.prepare(
-      "SELECT data FROM network_calendars WHERE category = 'rapid-bus-kl'"
-    ).first();
+    const cal = await safeRead(() =>
+      env.DB.prepare("SELECT data FROM network_calendars WHERE category = 'rapid-bus-kl'").first()
+    );
     if (cal) {
       const j = JSON.parse(cal.data);
       calendar = j.calendar ?? [];
       calendarDates = j.calendar_dates ?? [];
     }
   }
-  const d = new Date(nowSec * 1000 + MYT_OFFSET_MS);
+  const d = new Date((nowSec + (tomorrow ? 86400 : 0)) * 1000 + MYT_OFFSET_MS);
   const WD = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
   const weekday = WD[d.getUTCDay()];
   const date = d.toISOString().slice(0, 10).replace(/-/g, "");
@@ -149,133 +163,143 @@ export async function handleFeaturedRoute(request, env) {
   const walkSec = Math.max(60, walkDist / 1.25); // 4.5 km/h
   const longWay = isLongWayRound(rideSec, walkSec);
 
-  // recorder health for the route's category
-  const lastOk = await env.DB.prepare(
-    "SELECT MAX(poll_ts) AS t FROM polls WHERE category = ? AND ok = 1"
-  ).bind(route.category).first();
-  const hasRecentData = lastOk && lastOk.t && lastOk.t <= nowSec && nowSec - lastOk.t < 300;
+  // ---- tomorrow mode: timetable-only for the next service day ----
+  if (tomorrow) {
+    const boardable = nextTripsFor(cfg.trips, fromStop.seq, nowSec, 10, date, weekday, calendar, calendarDates)
+      .slice(0, 5);
+    const trips = boardable.map((t) => ({
+      trip_id: t.trip_id,
+      board_at: t.arrive_from,
+      board_at_hm: fmtHM(t.arrive_from),
+      arrive_to_hm: fmtHM(t.arrive_from + rideSec),
+      status: "Scheduled (timetable only)",
+      delay_min: null,
+      bus_near: null,
+      bus_next: null,
+      bus_seen_age_sec: null,
+    }));
+    const parsedDl = parseDeadlineSec(deadlineStr, 0); // against midnight: no past wrap
+    const dlSec = parsedDl ? parsedDl.sec : null;
+    const withinDl = dlSec != null
+      ? trips.find((t) => t.board_at + rideSec <= dlSec)
+      : trips[0];
+    return Response.json({
+      now_ts: nowSec,
+      day: "tomorrow",
+      route: { key: route.key, id: route.displayId, ghostRule: route.ghostRule },
+      from: { name: fromStop.name, seq: fromStop.seq },
+      to: { name: toStop.name, seq: toStop.seq },
+      ride_min: Math.round(rideSec / 60),
+      walk_min: Math.round(walkSec / 60),
+      walk_dist_m: Math.round(walkDist),
+      long_way_round: longWay,
+      route_status: "Timetable only (tomorrow)",
+      route_detail: null,
+      verdict: withinDl ? "Scheduled option (tomorrow)" : "No more buses tomorrow",
+      reason: (withinDl
+        ? `Tomorrow's timetable lists a bus at ${withinDl.board_at_hm}, arriving ${withinDl.arrive_to_hm} (timetable only — no live tracking for tomorrow).`
+        : "Tomorrow's timetable has no more trips reaching this stop.") +
+        (dlSec != null && !withinDl && trips.length
+          ? ` First listed departure is ${trips[0].board_at_hm}, later than your ${fmtHM(dlSec)} deadline.`
+          : ""),
+      trips,
+      stops: stops.map((s) => s.name),
+      stop_options: stops.map(({ stop_id, name }) => ({ stop_id, name })),
+      data: { recorder_live: false, timetable_only: true, tomorrow: true, timetable_updated_ts: cfgRow.updated_ts },
+    });
+  }
+
+  // recorder health for the route's category (also breaker-guarded: on
+  // D1 error we cannot claim the recorder is silent OR healthy)
+  const lastOk = await safeRead(() =>
+    env.DB.prepare(
+      "SELECT MAX(poll_ts) AS t FROM polls WHERE category = ? AND ok = 1"
+    ).bind(route.category).first()
+  );
+  let d1Unavailable = lastOk === null;
+  const hasRecentData = !d1Unavailable && lastOk && lastOk.t && lastOk.t <= nowSec && nowSec - lastOk.t < 300;
 
   // ---- ghost watch per rule ----
+  // Live layer comes from route_status, precomputed once per minute by
+  // the recorder cron (one 1-row read here instead of re-deriving from
+  // the snapshot window per request). D1 errors degrade to Insufficient
+  // data — never a ghost verdict without live data behind it.
+  const statusRow = await safeRead(() =>
+    env.DB.prepare(
+      "SELECT status, computed_ts FROM route_status WHERE route_key = ?"
+    ).bind(route.key).first()
+  );
+  if (statusRow === null) d1Unavailable = true;
+  const pre = statusRow ? JSON.parse(statusRow.status) : null;
+
   const trips = [];
   let routeStatus = "Insufficient data";
   let routeDetail = null;
+  // staleness notice: last known status served from a row older than 3
+  // minutes, a missing row (precompute not run yet), or D1 itself
+  // errored — labelled, never silently "Not detected"
+  let staleNote = null;
+  if (d1Unavailable) {
+    staleNote = "Live data temporarily unavailable — showing timetable only.";
+  } else if (!pre) {
+    staleNote = "Live data temporarily unavailable (not yet computed) — showing timetable only.";
+  } else if (nowSec - (pre.computed_ts ?? 0) > 180) {
+    staleNote = "Live data temporarily unavailable (last update " +
+      Math.round((nowSec - pre.computed_ts) / 60) + " min ago) — showing timetable only.";
+  }
   if (route.ghostRule === "fixed-trip") {
     // scheduled trips reaching From at/after now, each matched live
     const next = nextTripsFor(cfg.trips, fromStop.seq, nowSec, 10, date, weekday, calendar, calendarDates);
     let kept = 0;
     for (const t of next) {
-      const found = await findVehicle(env.DB, t.trip_id, nowSec, route.category);
-      const trip = cfg.trips.find((x) => x.trip_id === t.trip_id);
-      const proj = found ? projectOntoTrip({ stops }, trip, found.vehicle) : null;
-      if (hasRecentData && proj && proj.seq > fromStop.seq) continue; // bus already passed From
-      const status = statusFor(found, proj, { hasRecentData });
-      const boardAt = t.arrive_from + (proj && proj.delay_sec ? proj.delay_sec : 0);
+      const live = staleNote ? null : pre?.live?.[t.trip_id] ?? null;
+      if (hasRecentData && live && live.seq > fromStop.seq) continue; // bus already passed From
+      const status = live
+        ? (hasRecentData ? live.status : "Insufficient data")
+        : (hasRecentData && !staleNote ? "Not detected" : "Insufficient data");
+      const boardAt = t.arrive_from + (live && live.delay_sec ? live.delay_sec : 0);
       trips.push({
         trip_id: t.trip_id,
         board_at: boardAt,
         board_at_hm: fmtHM(boardAt),
         arrive_to_hm: fmtHM(boardAt + rideSec),
         status,
-        delay_min: proj ? Math.round(proj.delay_sec / 60) : null,
-        bus_near: proj ? proj.near_stop : null,
-        bus_next: proj ? proj.next_stop : null,
-        bus_seen_age_sec: found ? found.age : null,
+        delay_min: live ? Math.round(live.delay_sec / 60) : null,
+        bus_near: live ? live.near : null,
+        bus_next: live ? live.next : null,
+        bus_seen_age_sec: live ? live.age : null,
       });
       if (++kept >= 5) break;
     }
-    // route-level status
+    // route-level status: never a ghost verdict while degraded
     const seen = trips.filter((t) => t.status === "Detected" || t.status === "Delayed");
-    routeStatus = !hasRecentData ? "Insufficient data"
+    routeStatus = !hasRecentData || staleNote ? "Insufficient data"
       : seen.length ? "Detected" : "Not detected";
   } else {
-    // GAP rule (T789 headway routes): time since the last observed bus
-    // PASSED the boarding stop, using progress along the route across
-    // consecutive snapshots. Thresholds are tunable via GAP_RULE.
+    // GAP rule (T789 headway routes): last pass time of the boarding
+    // stop from the precomputed layer; thresholds via GAP_RULE.
     const active = activeHeadwayTrip(cfg.trips, nowSecOfDay, date, weekday, calendar, calendarDates);
     const loopSec = offs[offs.length - 1] - offs[0];
     const headway = active ? active.headway : null;
 
-    // Pull a 30-snapshot window (~30 min of history — enough pass events
-    // for a 20-min loop with 15-30 min headways, while keeping D1
-    // reads lean; the idx_snapshots_cat_ts index makes this a seek.)
-    const snaps = await env.DB.prepare(
-      `SELECT poll_ts, vehicles FROM poll_snapshots WHERE category = ?
-       ORDER BY poll_ts DESC LIMIT 30`
-    ).bind(route.category).all();
-
-    // Build time-ordered per-vehicle sightings with route progress.
-    // Wrap-aware index: track lap count so progress is monotonic across
-    // the loop restart (idx 21 -> 0 is forward progress, not backward).
-    const allSightings = [];
-    for (const s of [...(snaps.results ?? [])].reverse()) {
-      let vs;
-      try { vs = JSON.parse(s.vehicles); } catch { continue; }
-      for (const v of vs) {
-        if (v[2] !== route.liveRouteId) continue;
-        const idx = nearestStopIndex(stops, v[3], v[4]);
-        allSightings.push({ ts: v[5], poll_ts: s.poll_ts, vehicleId: v[0], idx });
-      }
-    }
-    // convert to monotonic progress: per vehicle, add loopLength each
-    // time the index wraps backwards (new lap)
-    const byVehicle = new Map();
-    for (const s of allSightings) {
-      if (!byVehicle.has(s.vehicleId)) byVehicle.set(s.vehicleId, []);
-      byVehicle.get(s.vehicleId).push(s);
-    }
-    const boardingIdx = fromStop.seq - 1;
-    const sightings = [];
-    for (const [vid, list] of byVehicle) {
-      list.sort((a, b) => a.ts - b.ts);
-      let laps = 0, prevIdx = null;
-      for (const s of list) {
-        if (prevIdx != null && s.idx < prevIdx - 5) laps++; // wrap
-        const progress = s.idx + laps * stops.length;
-        sightings.push({ ...s, vehicleId: vid, progress, idx: s.idx });
-        prevIdx = s.idx;
-      }
-    }
-    sightings.sort((a, b) => a.ts - b.ts);
-
-    // pass event: per-vehicle monotonic progress crosses boardingIdx + laps
-    // (a crossing of ANY occurrence of the boarding stop counts)
-    const passes = [];
-    for (const [vid, list] of byVehicle) {
-      const sorted = sightings.filter((s) => s.vehicleId === vid);
-      const boardingProgresses = new Set();
-      let prevProgress = null;
-      for (const s of sorted) {
-        // all progress values that correspond to the boarding stop
-        // (this lap's and previous laps')
-        for (let lap = 0; lap <= 3; lap++) {
-          const bp = boardingIdx + lap * stops.length;
-          if (prevProgress != null && prevProgress < bp && s.progress >= bp) {
-            passes.push({ ts: s.ts, vehicleId: vid });
-          }
-        }
-        prevProgress = s.progress;
-      }
-    }
-    const lastPass = passes.length ? Math.max(...passes.map((p) => p.ts)) : null;
-    const lastPassMin = lastPass ? (nowSec - lastPass) / 60 : null;
-
-    // recorder freshness within the sighting window
-    const lastSnapTs = snaps.results?.[0]?.poll_ts ?? 0;
-    const recorderFresh = nowSec - lastSnapTs < GAP_RULE.recorderGapMin * 60 && hasRecentData;
-
-    const cls = classifyGap(lastPassMin, recorderFresh, GAP_RULE);
+    // D1 error / stale row: Insufficient data with the explicit reason —
+    // a fresh layer classifies normally
+    const cls = staleNote
+      ? { status: "Insufficient data", note: staleNote }
+      : pre
+      ? classifyGapForStop(pre, fromStop.stop_id, nowSec, GAP_RULE)
+      : classifyGap(null, false, GAP_RULE);
     routeStatus = cls.status;
 
-    // observed vehicles right now (for display)
-    const recent = sightings.filter((s) => nowSec - s.ts < 300);
-    const observedVehicles = new Set(recent.map((s) => s.vehicleId)).size;
+    const lastPassTs = staleNote ? null : pre?.last_pass?.[String(fromStop.stop_id)] ?? null;
+    const lastPassMin = lastPassTs != null ? (nowSec - lastPassTs) / 60 : null;
 
     routeDetail = {
       rule: "gap",
       loop_min: Math.round(loopSec / 60),
       headway_min: headway ? Math.round(headway / 60) : null,
       minutes_since_bus_passed_boarding: lastPassMin != null ? Math.round(lastPassMin) : null,
-      observed_vehicles_now: observedVehicles,
+      observed_vehicles_now: !staleNote ? pre?.observed_vehicles_now ?? 0 : 0,
       thresholds: { normal: GAP_RULE.normalMin, check: GAP_RULE.checkMin },
       note: cls.note,
       service_note: active ? null : "No frequency window active now — service may be off.",
@@ -289,9 +313,12 @@ export async function handleFeaturedRoute(request, env) {
           board_at: dep,
           board_at_hm: fmtHM(dep),
           arrive_to_hm: fmtHM(dep + rideSec),
-          status: i === 0 ? routeStatus : "Not detected",
+          // cadence slots beyond the first carry no per-slot live claim;
+          // while degraded they must not read as ghost verdicts either
+          status: i === 0 ? routeStatus : staleNote ? "Insufficient data" : "Not detected",
           delay_min: null,
           bus_near: null,
+          bus_next: null,
           bus_seen_age_sec: null,
         });
       }
@@ -320,7 +347,7 @@ export async function handleFeaturedRoute(request, env) {
   let verdict, reason;
   if (deadlinePast) {
     verdict = "That time has already passed";
-    reason = `${deadlineStr} is earlier than the current time. Enter a time later today, or tap Check without a deadline to see upcoming buses.`;
+    reason = `${deadlineStr} is earlier than the current time. Did you mean tomorrow?`;
   } else if (longWay) {
     verdict = "This bus takes the long way round";
     reason = `About ${Math.round(rideSec / 60)} min by bus vs about ${Math.round(walkSec / 60)} min walking (approximate). Consider walking.`;
@@ -330,9 +357,11 @@ export async function handleFeaturedRoute(request, env) {
   } else if (!next) {
     verdict = "No more buses today";
     reason = "No upcoming service reaching this stop was found.";
-  } else if (!hasRecentData) {
+  } else if (!hasRecentData || staleNote) {
     verdict = "Live data unavailable — timetable only";
-    reason = `The timetable lists a bus at ${next.board_at_hm}, arriving ${next.arrive_to_hm}.`;
+    reason = staleNote
+      ? `${staleNote} The timetable lists a bus at ${next.board_at_hm}, arriving ${next.arrive_to_hm}.`
+      : `The timetable lists a bus at ${next.board_at_hm}, arriving ${next.arrive_to_hm}.`;
   } else {
     verdict = deadlineSec == null ? "Scheduled option" : "Consider Grab";
     reason = `No live bus is confirmed${deadlineSec == null ? "" : ` to arrive by ${fmtHM(deadlineSec)}`}. Next listed departure is ${next.board_at_hm}.`;
@@ -354,6 +383,6 @@ export async function handleFeaturedRoute(request, env) {
     trips,
     stops: stops.map((s) => s.name),
     stop_options: stops.map(({ stop_id, name }) => ({ stop_id, name })),
-    data: { recorder_live: hasRecentData, timetable_updated_ts: cfgRow.updated_ts },
+    data: { recorder_live: hasRecentData, timetable_updated_ts: cfgRow.updated_ts, stale_reason: staleNote },
   });
 }

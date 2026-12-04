@@ -4,6 +4,7 @@
 // under 700 m; longer walks are informational with the map warning.
 import assert from "node:assert";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { compareWalkOption, haversineM, WALK_DETOUR, WALK_RECOMMEND_MAX_M } from "../src/nearby.js";
 
 const KK10 = { lat: 3.129867, lon: 101.650516 };
@@ -65,15 +66,17 @@ test("tie zone: bus within 5 min of a SHORT walk counts as walking-faster", () =
   assert.equal(r3.walking_faster, false);
 });
 
-test("verdict guard (live API): walking-faster cases never show Wait", async () => {
-  const q = new URLSearchParams({
-    flat: KK10.lat, flon: KK10.lon, tlat: P800.lat, tlon: P800.lon,
-  });
-  const r = await fetch("https://bashantu-recorder.luoxuanwong0628.workers.dev/api/plan-coords?" + q);
-  const d = await r.json();
+test("verdict guard (fixture): walking-faster cases never show Wait", () => {
+  // captured from /api/plan-coords (KK10 -> 800m north): the walk-block
+  // contract holds regardless of live bus state; tests must not hit the
+  // live API (D1 read budget)
+  const d = JSON.parse(readFileSync(new URL("./fixtures/walk-guard.json", import.meta.url), "utf8"));
   assert.ok(d.walk, "walk block present");
   if (d.walk.walking_faster) {
     assert.notEqual(d.verdict, "Wait", "must not show Wait when walking wins");
     assert.match(d.verdict, /walk|Grab|No bus stop/i, `verdict ${d.verdict}`);
   }
+  // this captured case is the 800m one: long walk never recommended
+  assert.equal(d.walk.walking_faster, false);
+  assert.equal(d.walk.walk_warning, "Walking route may be much longer. Check a map.");
 });

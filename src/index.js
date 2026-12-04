@@ -15,6 +15,8 @@ import { handleFeaturedRoute } from "./route.js";
 import { handleFares } from "./fares.js";
 import { handlePlan, handleStops, handleStopsDb, handleNearbyStops, handlePlanCoords } from "./plan.js";
 import { handlePlaces } from "./places.js";
+import { precomputeForCategory } from "./precompute.js";
+import { cached } from "./http-cache.js";
 
 
 const CATEGORIES = ["rapid-bus-kl", "rapid-bus-mrtfeeder"];
@@ -174,19 +176,36 @@ export async function scheduled(event, env, ctx) {
       const feed = await fetchFeed(REALTIME_URLS[category]);
       const snap = buildSnapshot(feed);
       await writeSnapshot(db, category, snap);
+    } catch (e) {
+      // feed fetch failed: record it, but D1 itself must never take the
+      // run down — a failed error-record write is logged and skipped,
+      // and the next minute's cron retries the whole cycle
+      const message = String(e && e.message ? e.message : e).slice(0, 200);
+      try {
+        await recordPoll(db, category, { ok: false, vehicleCount: 0, error: message });
+      } catch (dbe) {
+        console.error(`polls write failed (${category}): ${dbe && dbe.message} — skipping, next minute retries`);
+      }
+      continue;
+    }
+
+    // snapshot landed: poll bookkeeping + precompute, each tolerant of
+    // D1 errors (log, skip; the next run rewrites everything anyway)
+    try {
       await recordPoll(db, category, {
         ok: true,
         vehicleCount: snap.vehicles.length,
         error: null,
       });
-    } catch (e) {
-      // The polls row must land even if everything above failed — a missing
-      // row is indistinguishable from a recorder crash, so this write is
-      // attempted first and failures of the error-recorder itself are
-      // retried once. If it still fails, the worker throws so wrangler
-      // tail / dashboards surface the run as errored.
-      const message = String(e && e.message ? e.message : e).slice(0, 200);
-      await recordPoll(db, category, { ok: false, vehicleCount: 0, error: message });
+    } catch (dbe) {
+      console.error(`polls write failed (${category}): ${dbe && dbe.message} — skipping, next minute retries`);
+    }
+    try {
+      // featured-route status now comes from this precomputed row, not
+      // from per-request recomputation over the snapshot window
+      await precomputeForCategory(env, category, snap.pollTs);
+    } catch (dbe) {
+      console.error(`precompute failed (${category}): ${dbe && dbe.message} — skipping, next minute retries`);
     }
   }
 }
@@ -289,10 +308,11 @@ export default {
       return Response.json(body);
     }
     if (url.pathname === "/api/t815") {
-      return handleT815(request, env);
+      // 30 s cache: the underlying data changes only when the cron runs
+      return cached(request.url, () => handleT815(request, env), ctx);
     }
     if (url.pathname.startsWith("/api/route/")) {
-      return handleFeaturedRoute(request, env);
+      return cached(request.url, () => handleFeaturedRoute(request, env), ctx);
     }
     if (url.pathname === "/api/fares") {
       return handleFares(request);
@@ -304,7 +324,9 @@ export default {
       return handleStops(request, env);
     }
     if (url.pathname === "/api/stops-db") {
-      return handleStopsDb(request, env);
+      // full stop index: immutable between feed refreshes — serve from
+      // the colo cache wherever possible; only a cold miss reads D1
+      return cached(request.url, () => handleStopsDb(request, env), ctx);
     }
     if (url.pathname === "/api/nearby-stops") {
       return handleNearbyStops(request, env);

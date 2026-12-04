@@ -1,0 +1,1 @@
+{"now_ts":1796378470,"from":{"stop_id":"12000801","name":"KOLEJ KEDIAMAN KESEPULUH"},"to":{"stop_id":"1001511","name":"KL SENTRAL"},"deadline":null,"verdict":"No direct bus found","reason":"No upcoming direct bus serves both stops in this direction.","routes":[],"total_candidates":0,"note":"Direct routes only (no transfers). Times are estimates; live status from the recorder."}
