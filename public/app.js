@@ -1255,11 +1255,12 @@ function recordExpense(yes) {
     from: fareJourney.from,
     to: fareJourney.to,
     amount: lastFare.amount,
-    normal_fare: lastFare.normal_fare,
+    // baseline is authoritative ONLY for exact verified fares; a
+    // starts-from floor is an estimate with no baseline
+    normal_fare: lastFare.fare_type === "starts_from" ? null : lastFare.normal_fare,
     profile: lastFare.profile?.id ?? "standard",
-    // starts-from floors are estimates unless the rider confirms exact
     estimate: lastFare.fare_type === "starts_from",
-    baselineKnown: true,
+    baselineKnown: lastFare.fare_type !== "starts_from",
   };
   if (commitExpense(snap)) { lastFare = null; fareJourney = null; }
 }
@@ -1308,12 +1309,15 @@ function confirmAddExpense() {
     from: document.getElementById("ax-from").value.trim(),
     to: document.getElementById("ax-to").value.trim(),
     amount,
-    normal_fare: pendingAdd.prefilled,
+    // authoritative baseline only for exact verified fares; starts-from
+    // pre-fills are estimates with no baseline, whatever the rider paid
+    normal_fare: pendingAdd.prefilled != null && !pendingAdd.estimate
+      ? pendingAdd.prefilled : null,
     profile: ls(LS_PROFILE, "standard"),
     estimate: pendingAdd.prefilled != null
-      ? (pendingAdd.estimate || amount !== pendingAdd.prefilled)
-      : true,
-    baselineKnown: pendingAdd.prefilled != null,
+      ? pendingAdd.estimate
+      : true, // no verified fare: the rider-entered amount is the actual paid
+    baselineKnown: pendingAdd.prefilled != null && !pendingAdd.estimate,
   });
   btn.disabled = false;
   pendingAdd = null;
@@ -1378,9 +1382,11 @@ function renderExpenses() {
   const total = month.reduce((s, r) => s + r.amount, 0);
   // savings only with a known baseline; records with normal_fare null
   // (manual/unknown fares) contribute nothing to the saved figure
-  const saved = month.reduce((s, r) =>
-    s + (r.normal_fare != null && Number.isFinite(Number(r.normal_fare))
-      ? Number(r.normal_fare) - r.amount : 0), 0);
+  const saved = month.reduce((s, r) => {
+    if (r.normal_fare == null || !Number.isFinite(Number(r.normal_fare))) return s;
+    // never count negative "savings" from an over-paying ride
+    return s + Math.max(0, Number(r.normal_fare) - r.amount);
+  }, 0);
   document.getElementById("m-total").textContent = "RM " + total.toFixed(2);
   document.getElementById("m-count").textContent = month.length;
   document.getElementById("m-saved").textContent = "RM " + saved.toFixed(2);

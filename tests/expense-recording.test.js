@@ -97,12 +97,14 @@ test("commitExpense: RM 0 is legitimate (free/pass profiles)", () => {
   assert.equal(expenses()[0].amount, 0);
 });
 
-test("commitExpense: starts-from recorded with estimate flag", () => {
+test("commitExpense: starts-from recorded as estimate with NO baseline", () => {
   storage.clear();
   run(`commitExpense({ route: 'T815', from: 'KK10', to: 'Phileo',
-    amount: 1.0, normal_fare: 1.0, profile: 'standard',
-    estimate: true, baselineKnown: true })`);
-  assert.equal(expenses()[0].estimate, true);
+    amount: 1.0, normal_fare: null, profile: 'standard',
+    estimate: true, baselineKnown: false })`);
+  const rec = expenses()[0];
+  assert.equal(rec.estimate, true);
+  assert.equal(rec.normal_fare, null, "floor is not an authoritative baseline");
 });
 
 test("commitExpense: unknown baseline => normal_fare null, no invented savings", () => {
@@ -163,7 +165,7 @@ test("add-expense dialog: unknown pair opens with empty amount, manual estimate"
   assert.equal(expenses().length, 0);
 });
 
-test("add-expense dialog: known fare pre-filled; edited amount flagged estimate", () => {
+test("add-expense dialog: starts-from pre-fill has no baseline; edits stay estimates", () => {
   storage.clear();
   run(`openAddExpense({ route: 'T815', from: 'KK10', to: 'MRT Phileo',
     amount: 1.0, estimate: true, source: 'mybus' })`);
@@ -172,8 +174,8 @@ test("add-expense dialog: known fare pre-filled; edited amount flagged estimate"
   run("confirmAddExpense()");
   const rec = expenses()[0];
   assert.equal(rec.amount, 2.0);
-  assert.equal(rec.estimate, true, "edited amount stays an estimate");
-  assert.equal(rec.normal_fare, 1.0, "baseline kept for savings");
+  assert.equal(rec.estimate, true, "stays an estimate");
+  assert.equal(rec.normal_fare, null, "floor is not an authoritative baseline");
   assert.equal(elements["add-expense-dialog"]._open, false, "dialog closed");
 });
 
@@ -186,6 +188,7 @@ test("add-expense dialog: starts-from stays estimate even at the floor; exact re
   elements["ax-amount"].value = "1.00";
   run("confirmAddExpense()");
   assert.equal(expenses()[0].estimate, true, "starts-from stays estimate");
+  assert.equal(expenses()[0].normal_fare, null, "no baseline from a floor");
 
   // a non-starts-from verified fare confirmed at the recorded amount is exact
   run(`openAddExpense({ route: 'T815', from: 'KK10', to: 'MRT Phileo',
@@ -193,6 +196,16 @@ test("add-expense dialog: starts-from stays estimate even at the floor; exact re
   elements["ax-amount"].value = "1.00";
   run("confirmAddExpense()");
   assert.equal(expenses()[1].estimate, false, "verified flat fare confirmed exact");
+  assert.equal(expenses()[1].normal_fare, 1.0, "exact fare is the authoritative baseline");
+});
+
+test("QA: over-paying a baseline fare never creates negative savings", () => {
+  storage.set(LS_EXP, JSON.stringify([
+    { date: "2026-12-04", route: "T815", amount: 3.0, normal_fare: 1.0, profile: "standard" },
+  ]));
+  run("renderExpenses()");
+  assert.equal(elements["m-saved"].textContent, "RM 0.00", "clamped at zero");
+  assert.equal(elements["m-total"].textContent, "RM 3.00");
 });
 
 test("add-expense: duplicate clicks blocked while committing", () => {
