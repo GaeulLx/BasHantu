@@ -203,17 +203,16 @@
       <button class="rswitch-btn" id="rs-t789" onclick="setMyBusRoute('t789')">T789</button>
     </div>
     <div class="journeycard">
-      <div class="route-chip mono" id="mb-route-chip">T815</div>
       <label for="mb-from">From</label>
       <select id="mb-from" onchange="loadMyBus()"></select>
       <label for="mb-to">To</label>
       <select id="mb-to" onchange="loadMyBus()"></select>
-      <div class="chips" id="mb-chips"></div>
       <label for="deadline">Need to arrive by</label>
       <div class="row">
         <input type="time" id="deadline" autocomplete="off" aria-label="Need to arrive by">
         <button id="go" class="primary" onclick="loadMyBus()">Check</button>
       </div>
+      <div class="chips" id="mb-chips"></div>
     </div>
 
     <div id="verdict" class="verdict hidden">

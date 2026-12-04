@@ -1045,7 +1045,6 @@ function setMyBusRoute(key) {
   for (const k of ["t815", "t789"]) {
     document.getElementById("rs-" + k).classList.toggle("active", k === key);
   }
-  document.getElementById("mb-route-chip").textContent = cfg.displayId;
   document.getElementById("mb-note").textContent = key === "t815"
     ? "No direct alternative bus on this route. T815 is a one-way loop; all times are estimates."
     : "T789 is a one-way loop (LRT Universiti – UM – Pantai Hillpark); all times are estimates.";
