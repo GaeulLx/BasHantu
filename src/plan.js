@@ -352,7 +352,28 @@ export async function handlePlan(request, env) {
   });
 }
 
-/** GET /api/stops?q=... — autocomplete over stops_static. */
+/** GET /api/stops-db — the full stop index as one cacheable JSON.
+ * The page fetches this once and runs autocomplete client-side:
+ * a leading-wildcard LIKE can never use an index in SQLite, so every
+ * server-side keystroke was a 6,228-row full scan (D1 read budget).
+ * Response is immutable between feed refreshes, so long cache. */
+export async function handleStopsDb(request, env) {
+  const rows = await env.DB.prepare(
+    "SELECT stop_id, name, lat, lon FROM stops_static"
+  ).all();
+  const body = JSON.stringify(
+    (rows.results ?? []).map((r) => [r.stop_id, r.name, r.lat, r.lon])
+  );
+  return new Response(body, {
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
+}
+
+/** GET /api/stops?q=... — server-side search kept for API consumers
+ * (and tests); the page uses /api/stops-db client-side. */
 export async function handleStops(request, env) {
   const url = new URL(request.url);
   const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();

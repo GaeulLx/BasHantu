@@ -13,7 +13,7 @@ const { FeedMessage } = bindings.transit_realtime;
 import { handleT815 } from "./api.js";
 import { handleFeaturedRoute } from "./route.js";
 import { handleFares } from "./fares.js";
-import { handlePlan, handleStops, handleNearbyStops, handlePlanCoords } from "./plan.js";
+import { handlePlan, handleStops, handleStopsDb, handleNearbyStops, handlePlanCoords } from "./plan.js";
 import { handlePlaces } from "./places.js";
 
 
@@ -302,6 +302,9 @@ export default {
     }
     if (url.pathname === "/api/stops") {
       return handleStops(request, env);
+    }
+    if (url.pathname === "/api/stops-db") {
+      return handleStopsDb(request, env);
     }
     if (url.pathname === "/api/nearby-stops") {
       return handleNearbyStops(request, env);

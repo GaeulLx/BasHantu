@@ -223,6 +223,35 @@ function localSuggestionHtml(matches) {
      </div>`).join("");
 }
 
+// Client-side stop search over the one-time /api/stops-db fetch:
+// a server-side leading-wildcard LIKE is a full table scan per
+// keystroke (D1 read budget), so the page pulls the stop index once
+// (~6k stops, cacheable) and searches in the browser.
+let stopsDbCache = null;
+async function getStopsDb() {
+  if (stopsDbCache) return stopsDbCache;
+  try {
+    const r = await fetch("/api/stops-db");
+    // rows as [stop_id, name, lat, lon]
+    stopsDbCache = await r.json();
+  } catch { stopsDbCache = []; }
+  return stopsDbCache;
+}
+
+function searchStopsLocally(db, q, limit) {
+  const ql = q.toLowerCase();
+  const hits = [];
+  for (const s of db) {
+    if (s[1].toLowerCase().includes(ql)) {
+      hits.push({ stop_id: s[0], name: s[1], lat: s[2], lon: s[3] });
+      if (hits.length >= limit * 3) break;
+    }
+  }
+  // shortest names first (primary stop over variants)
+  hits.sort((a, b) => a.name.length - b.name.length);
+  return hits.slice(0, limit);
+}
+
 // Combined autocomplete: Places (from the bundled OSM dataset) first,
 // then Bus stops. Never an empty list without explanation.
 function attachAutocomplete(inputId, acId, setter) {
@@ -238,12 +267,12 @@ function attachAutocomplete(inputId, acId, setter) {
       // remote search (nicknames the exact-substring stop API misses)
       const localHtml = localSuggestionHtml(matchLocalSuggestions(q));
       try {
-        const [placesR, stopsR] = await Promise.all([
+        const [placesR, stopsDb] = await Promise.all([
           fetch("/api/places?q=" + encodeURIComponent(q)),
-          fetch("/api/stops?q=" + encodeURIComponent(q)),
+          getStopsDb(),
         ]);
         const places = (await placesR.json()).results || [];
-        const stops = (await stopsR.json()).stops || [];
+        const stops = searchStopsLocally(stopsDb, q, 8);
         let html = localHtml;
         if (places.length) {
           html += `<div class="ac-group">Places</div>` + places.map(s =>
