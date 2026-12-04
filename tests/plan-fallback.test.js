@@ -108,8 +108,8 @@ test("renderer: manual card renders 'Via UM shuttle' with modes, steps, links", 
     assert.match(html, new RegExp(`id="${id}"`), `${id} symbol present`);
   }
   // the card is part of the results markup, inside the options branch
-  const idxManual = js.indexOf("manualCard(d.manual_sequence)");
-  const idxOptions = js.indexOf("hasOptions");
+  const idxManual = js.indexOf("manualCard({ ...d.manual_sequence, shuttle_hint: hint })");
+  const idxOptions = js.indexOf("const hasOptions");
   assert.ok(idxManual > 0 && idxOptions > 0 && idxManual > idxOptions,
     "manual card renders with journey options");
   // steps are progressively disclosed behind the summary

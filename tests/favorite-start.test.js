@@ -47,6 +47,8 @@ for (const id of [
   "record-q", "rs-t815", "rs-t789", "route-stat", "chips", "map",
   "m-total", "m-count", "m-saved", "m-chart", "explist", "exp-empty",
   "fav-edit", "fav-main", "dialog-text", "confirm-dialog",
+  "add-expense-dialog", "ax-route", "ax-from", "ax-to", "ax-amount",
+  "ax-estimate-note", "ax-error", "ax-confirm", "fare-add-btn", "map-toggle", "map-body", "map-toggle-label",
 ]) {
   elements[id] = makeEl(id);
 }

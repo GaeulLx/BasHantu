@@ -603,6 +603,12 @@ function renderPlan(d, vEl, rEl, sEl) {
         </div>`).join("")}
       </div>
       <button type="button" class="chip" data-missed-route="${esc(c.route_id)}">Missed this bus</button>
+      <button type="button" class="chip"
+        data-ax-route="${esc(c.route_id)}"
+        data-ax-board="${esc(c.board_stop?.stop_id ?? "")}"
+        data-ax-alight="${esc(c.alight_stop?.stop_id ?? "")}"
+        data-ax-board-name="${esc(c.board_stop?.name ?? "")}"
+        data-ax-alight-name="${esc(c.alight_stop?.name ?? "")}">Add expense</button>
     </div>`;
   };
 
@@ -642,6 +648,14 @@ function renderPlan(d, vEl, rEl, sEl) {
         ${sequenceLine(seqParts)}
         <div class="deps">${legs}</div>
         <div class="t-detail">${timed}${it.note ? ` · ${esc(it.note)}` : ""}</div>
+      <div class="leg-expense-row">${it.legs.map((leg, i) => `
+        <button type="button" class="chip"
+          data-ax-route="${esc(leg.route_id)}"
+          data-ax-board="${esc(leg.board_stop_id ?? "")}"
+          data-ax-alight="${esc(leg.alight_stop_id ?? "")}"
+          data-ax-board-name="${esc(leg.board_stop)}"
+          data-ax-alight-name="${esc(leg.alight_stop)}">Add expense — bus ${i + 1} (${esc(leg.route_id)})</button>`).join("")}
+      </div>
       </div>`;
   };
 
@@ -789,6 +803,11 @@ function renderPlan(d, vEl, rEl, sEl) {
 
   rEl.querySelectorAll("[data-missed-route]").forEach((button) => {
     button.addEventListener("click", () => planJourney(button.dataset.missedRoute));
+  });
+  rEl.querySelectorAll("[data-ax-route]").forEach((button) => {
+    button.addEventListener("click", () => addExpenseFromLeg(
+      button.dataset.axRoute, button.dataset.axBoard || null, button.dataset.axAlight || null,
+      button.dataset.axBoardName, button.dataset.axAlightName));
   });
 
   const nOptions = (d.routes?.length ?? 0) + (d.itineraries?.length ?? 0);
@@ -1156,8 +1175,19 @@ async function loadFare() {
       to: reqToName,
     };
     lastFare = d.fare;
+    // My Bus always offers Add expense for a valid current stop pair:
+    // known fares pre-fill; unknown pairs open the manual form
+    const box2 = document.getElementById("farebox");
+    box2.classList.remove("hidden");
+    box2.classList.toggle("nofare", !d.fare);
+    const addBtn = document.getElementById("fare-add-btn");
+    addBtn.classList.toggle("hidden", !fareJourney);
     if (!d.fare) {
-      showNoFare();
+      document.getElementById("f-price").textContent = "—";
+      document.getElementById("f-basis").textContent = "No verified fare for this journey — you can still add the expense.";
+      document.getElementById("f-saved").textContent = "";
+      document.getElementById("f-src").textContent = "";
+      document.getElementById("recordbar").classList.add("hidden");
       return;
     }
     const box = document.getElementById("farebox");
@@ -1185,26 +1215,147 @@ async function loadFare() {
 }
 
 /* ---------- expenses ---------- */
-function recordExpense(yes) {
-  document.getElementById("recordbar").classList.add("hidden");
-  if (!yes || !lastFare || !fareJourney) return;
+// ---- hybrid expense recording: ONE write path for every source ----
+// commitExpense(snapshot) is the only function that pushes to LS_EXP.
+// snapshot: {route, from, to, amount, normal_fare, profile,
+//            estimate, baselineKnown}
+// - estimate=true when the amount is a starts-from floor or the rider
+//   adjusted it; baselineKnown=false => saved is never invented.
+function commitExpense(snap) {
+  if (!snap || !/^(T\d+|[A-Za-z]\d{0,6})$/.test(String(snap.route ?? ""))) return false;
+  const amt = Number(snap.amount);
+  if (!Number.isFinite(amt) || amt < 0 || amt > 100) return false; // RM 0 legitimate, >100 implausible
   const d = new Date();
   const rec = {
     ts: d.getTime(),
     date: d.toISOString().slice(0, 10),
     time: d.toTimeString().slice(0, 5),
-    route: fareJourney.route,
-    from: fareJourney.from,
-    to: fareJourney.to,
-    profile: lastFare.profile.id,
-    amount: lastFare.amount,
-    normal_fare: lastFare.normal_fare,
+    route: String(snap.route).toUpperCase(),
+    from: String(snap.from ?? "").slice(0, 60),
+    to: String(snap.to ?? "").slice(0, 60),
+    profile: String(snap.profile ?? "standard"),
+    amount: Math.round(amt * 100) / 100,
+    normal_fare: snap.baselineKnown && Number.isFinite(Number(snap.normal_fare))
+      ? Math.round(Number(snap.normal_fare) * 100) / 100 : null,
+    estimate: Boolean(snap.estimate),
   };
-  lastFare = null;
-  fareJourney = null;
   const list = ls(LS_EXP, []);
   list.push(rec);
   lsSet(LS_EXP, list);
+  return true;
+}
+
+// My Bus fare-card recording (known fare or rider-confirmed estimate)
+function recordExpense(yes) {
+  document.getElementById("recordbar").classList.add("hidden");
+  if (!yes || !lastFare || !fareJourney) return;
+  // stable snapshot of the confirmed fare, consumed once
+  const snap = {
+    route: fareJourney.route,
+    from: fareJourney.from,
+    to: fareJourney.to,
+    amount: lastFare.amount,
+    normal_fare: lastFare.normal_fare,
+    profile: lastFare.profile?.id ?? "standard",
+    // starts-from floors are estimates unless the rider confirms exact
+    estimate: lastFare.fare_type === "starts_from",
+    baselineKnown: true,
+  };
+  if (commitExpense(snap)) { lastFare = null; fareJourney = null; }
+}
+
+// ---- generic Add-expense dialog (My Bus unknown pairs, Plan legs,
+// Expenses manual entry). One native dialog, one confirm handler. ----
+let pendingAdd = null; // {route, from, to, prefilled, estimate, source}
+
+function openAddExpense(opts) {
+  const o = opts ?? {};
+  pendingAdd = {
+    route: o.route ?? "",
+    from: o.from ?? "",
+    to: o.to ?? "",
+    prefilled: o.amount != null && Number.isFinite(Number(o.amount)) ? Number(o.amount) : null,
+    estimate: Boolean(o.estimate),
+    source: o.source ?? "manual",
+  };
+  document.getElementById("ax-route").value = pendingAdd.route;
+  document.getElementById("ax-from").value = pendingAdd.from;
+  document.getElementById("ax-to").value = pendingAdd.to;
+  document.getElementById("ax-amount").value =
+    pendingAdd.prefilled != null ? pendingAdd.prefilled.toFixed(2) : "";
+  document.getElementById("ax-estimate-note").textContent = pendingAdd.prefilled != null
+    ? (pendingAdd.estimate
+        ? "Fare is a starts-from estimate — edit to your actual RM."
+        : "Fare pre-filled from the verified record.")
+    : "No verified fare — enter the RM you actually paid.";
+  document.getElementById("add-expense-dialog").showModal();
+}
+
+function confirmAddExpense() {
+  if (!pendingAdd) { document.getElementById("add-expense-dialog").close(); return; }
+  const rawAmount = document.getElementById("ax-amount").value.trim();
+  // Number("") === 0, so emptiness must be rejected explicitly — an
+  // omitted amount is an error, RM 0 itself is legitimate
+  const amount = rawAmount === "" ? NaN : Number(rawAmount);
+  const btn = document.getElementById("ax-confirm");
+  if (!Number.isFinite(amount) || amount < 0 || amount > 100) {
+    document.getElementById("ax-error").textContent = "Enter a valid RM amount (0–100).";
+    return; // dialog stays open, no double-possible re-entry
+  }
+  btn.disabled = true; // block duplicate clicks while committing
+  const ok = commitExpense({
+    route: document.getElementById("ax-route").value.trim(),
+    from: document.getElementById("ax-from").value.trim(),
+    to: document.getElementById("ax-to").value.trim(),
+    amount,
+    normal_fare: pendingAdd.prefilled,
+    profile: ls(LS_PROFILE, "standard"),
+    estimate: pendingAdd.prefilled != null
+      ? (pendingAdd.estimate || amount !== pendingAdd.prefilled)
+      : true,
+    baselineKnown: pendingAdd.prefilled != null,
+  });
+  btn.disabled = false;
+  pendingAdd = null;
+  document.getElementById("add-expense-dialog").close();
+  const err = document.getElementById("ax-error");
+  if (!ok) { err.textContent = "Invalid route or amount."; return; }
+  err.textContent = "";
+  renderExpenses();
+}
+
+function cancelAddExpense() {
+  pendingAdd = null;
+  document.getElementById("ax-error").textContent = "";
+  document.getElementById("add-expense-dialog").close();
+}
+
+// Plan: Add expense for a direct bus leg — uses the leg's own route +
+// stop ids; /api/fares lookup fills the fare when a record exists
+// (missing ids never fall back to the legacy default).
+async function addExpenseFromLeg(routeId, boardId, alightId, boardName, alightName) {
+  if (!routeId || !boardId || !alightId || boardId === alightId) {
+    openAddExpense({ route: routeId ?? "", from: boardName ?? "", to: alightName ?? "", source: "plan" });
+    return;
+  }
+  try {
+    const q = new URLSearchParams({
+      profile: ls(LS_PROFILE, "standard"), route: routeId, boarding: boardId, alight: alightId,
+    });
+    const r = await fetch("/api/fares?" + q);
+    const d = await r.json();
+    const fare = d.fare;
+    openAddExpense({
+      route: routeId,
+      from: boardName ?? boardId,
+      to: alightName ?? alightId,
+      amount: fare ? fare.amount : null,
+      estimate: fare ? fare.fare_type === "starts_from" : false,
+      source: "plan",
+    });
+  } catch {
+    openAddExpense({ route: routeId, from: boardName ?? boardId, to: alightName ?? alightId, source: "plan" });
+  }
 }
 
 function monthKey(iso) { return iso.slice(0, 7); }

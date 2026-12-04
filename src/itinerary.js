@@ -184,7 +184,9 @@ export async function buildMidvalleyTransfer(env, ctx) {
       {
         route_id: "T7890",
         board_stop: leg1.stop.name,
+        board_stop_id: leg1.stop.stop_id,
         alight_stop: leg1.raw.alight_stop.name,
+        alight_stop_id: leg1.raw.alight_stop.stop_id,
         board_at: leg1.dep.board_at,
         board_at_hm: leg1.dep.board_at_hm,
         alight_at: leg1.dep.alight_at,
@@ -195,7 +197,9 @@ export async function buildMidvalleyTransfer(env, ctx) {
       {
         route_id: "T7880",
         board_stop: leg2.board_stop.name,
+        board_stop_id: leg2.board_stop.stop_id,
         alight_stop: leg2.alight_stop.name,
+        alight_stop_id: leg2.alight_stop.stop_id,
         board_at: dep2.board_at,
         board_at_hm: dep2.board_at_hm,
         alight_at: dep2.alight_at,

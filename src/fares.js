@@ -77,6 +77,7 @@ export function computeFare(profileId, boardingStopId, alightStopId, routeId) {
     route_id: fare.route_id,
     boarding_stop_id: fare.boarding_stop_id,
     alight_stop_id: fare.alight_stop_id,
+    fare_type: fare.fare_type ?? null,
     normal_fare: fare.normal_fare,
     normal_fare_note: fare.normal_fare_note ?? null,
     amount,

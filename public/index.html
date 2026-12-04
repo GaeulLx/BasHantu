@@ -242,6 +242,11 @@
           <button class="ghostb sm" onclick="recordExpense(false)">No, skip</button>
         </div>
       </div>
+      <button class="ghostb sm wide hidden" id="fare-add-btn" onclick="openAddExpense({
+        route: fareJourney?.route ?? '', from: fareJourney?.from ?? '', to: fareJourney?.to ?? '',
+        amount: null, source: 'mybus' })">
+        <svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg> Add expense
+      </button>
       <div class="src" id="f-src"></div>
     </div>
 
@@ -257,6 +262,9 @@
       <div class="stat"><div class="n mono saved-n" id="m-saved">RM 0.00</div><div class="k">saved</div></div>
     </div>
     <div class="chart" id="m-chart" aria-hidden="true"></div>
+    <button class="ghostb wide" onclick="openAddExpense()">
+      <svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg> Add expense manually
+    </button>
     <h2>Records</h2>
     <div id="explist" class="list"></div>
     <div class="empty" id="exp-empty" style="display:none">No records yet. After a trip, tap “Yes, record” on the fare card.</div>
@@ -297,6 +305,24 @@
     <svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span>
   </button>
 </nav>
+
+<dialog id="add-expense-dialog">
+  <div class="ax-title">Add expense</div>
+  <label for="ax-route">Route</label>
+  <input id="ax-route" type="text" maxlength="8" placeholder="e.g. T815" autocomplete="off">
+  <label for="ax-from">From <span class="opt">(optional)</span></label>
+  <input id="ax-from" type="text" maxlength="60" placeholder="Boarding stop" autocomplete="off">
+  <label for="ax-to">To <span class="opt">(optional)</span></label>
+  <input id="ax-to" type="text" maxlength="60" placeholder="Alighting stop" autocomplete="off">
+  <label for="ax-amount">Actual fare (RM)</label>
+  <input id="ax-amount" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="0.00">
+  <div class="ax-note" id="ax-estimate-note"></div>
+  <div class="ax-error" id="ax-error" role="alert"></div>
+  <div class="row dialog-actions">
+    <button class="danger-outline" onclick="cancelAddExpense()">Cancel</button>
+    <button class="primary" id="ax-confirm" onclick="confirmAddExpense()">Save</button>
+  </div>
+</dialog>
 
 <dialog id="confirm-dialog">
   <div id="dialog-text"></div>

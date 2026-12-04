@@ -61,7 +61,8 @@ const scenarios = {
     pickup: KK5, destination: SENTRAL, routes: [], itineraries: [], manual_sequence: null,
     shuttle_guidance: [{ label: "UM campus shuttle (guidance only): Shuttle B",
       via: "reported to serve KOLEJ KEDIAMAN KELIMA (KK5) (0 m away)",
-      central_page: { text: "UM transport info (JHB)", url: "https://jhb.um.edu.my/transport" } }],
+      central_page: { text: "UM transport info (JHB)", url: "https://jhb.um.edu.my/transport" },
+      service_note: "UM runs campus shuttles; schedules are published by UM and were last dated 2024." }],
     walk: { walk_min: 47, walk_dist_m: 3520, bus_min: null, walking_faster: false, walking_note: null },
   },
   "KK5 -> Mid Valley (no direct, manual sequence present)": {
