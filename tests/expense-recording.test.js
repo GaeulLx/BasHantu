@@ -218,3 +218,48 @@ test("stale fare response: superseded version never records", () => {
   assert.match(html, /onclick="recordExpense\(true\)"/);
   assert.ok(!/onload|auto/.test(html.match(/recordExpense\(true\)/).input.slice(0, 0)));
 });
+
+// --- QA pass: blank RM, explicit zero, stale lookup, savings baseline ---
+test("QA: blank RM rejected; explicit zero accepted", () => {
+  storage.clear();
+  run(`openAddExpense({ route: 'T789', from: 'A', to: 'B', amount: null, source: 'plan' })`);
+  elements["ax-amount"].value = ""; // blank
+  run("confirmAddExpense()");
+  assert.match(elements["ax-error"].textContent, /valid RM amount/);
+  assert.equal(expenses().length, 0, "blank never recorded");
+  assert.equal(elements["add-expense-dialog"]._open, true, "dialog stays open");
+  // explicit zero is legitimate
+  elements["ax-amount"].value = "0";
+  elements["ax-error"].textContent = "";
+  run("confirmAddExpense()");
+  assert.equal(expenses().length, 1);
+  assert.equal(expenses()[0].amount, 0);
+  assert.equal(expenses()[0].estimate, true, "manual zero stays estimate");
+});
+
+test("QA: openAddExpense never turns a missing fare into RM0 prefill", () => {
+  storage.clear();
+  run(`openAddExpense({ route: 'T789', from: 'A', to: 'B', amount: null, source: 'plan' })`);
+  assert.equal(elements["ax-amount"].value, "", "amount field blank, not 0.00");
+  assert.match(elements["ax-estimate-note"].textContent, /No verified fare/);
+});
+
+test("QA: savings only from records with a known baseline", () => {
+  storage.set(LS_EXP, JSON.stringify([
+    { date: "2026-12-04", route: "T815", amount: 1.0, normal_fare: 2.0, profile: "standard" },
+    { date: "2026-12-04", route: "T789", amount: 3.0, normal_fare: null, profile: "standard" },
+  ]));
+  run("renderExpenses()");
+  // saved = (2.0 - 1.0) only; the null-baseline record contributes nothing
+  assert.equal(elements["m-saved"].textContent, "RM 1.00");
+  assert.equal(elements["m-total"].textContent, "RM 4.00", "total counts all rides");
+});
+
+test("QA: stale leg-lookup guard exists in source", () => {
+  const js = appSrc;
+  assert.match(js, /axLookupVersion/);
+  assert.match(js, /if \(version !== axLookupVersion\) return/);
+  // both success and failure paths guarded
+  const guarded = js.split("axLookupVersion").length - 1;
+  assert.ok(guarded >= 3, `version referenced ${guarded} times`);
+});

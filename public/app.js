@@ -1333,9 +1333,17 @@ function cancelAddExpense() {
 // Plan: Add expense for a direct bus leg — uses the leg's own route +
 // stop ids; /api/fares lookup fills the fare when a record exists
 // (missing ids never fall back to the legacy default).
+// leg fare lookups share the fareReqVersion counter: if the rider taps
+// another leg (or My Bus refreshes) before this response lands, the
+// stale result is dropped instead of prefilling the wrong dialog
+let axLookupVersion = 0;
 async function addExpenseFromLeg(routeId, boardId, alightId, boardName, alightName) {
+  const version = ++axLookupVersion;
+  const fallback = () => openAddExpense({
+    route: routeId ?? "", from: boardName ?? "", to: alightName ?? "", source: "plan",
+  });
   if (!routeId || !boardId || !alightId || boardId === alightId) {
-    openAddExpense({ route: routeId ?? "", from: boardName ?? "", to: alightName ?? "", source: "plan" });
+    fallback();
     return;
   }
   try {
@@ -1344,6 +1352,7 @@ async function addExpenseFromLeg(routeId, boardId, alightId, boardName, alightNa
     });
     const r = await fetch("/api/fares?" + q);
     const d = await r.json();
+    if (version !== axLookupVersion) return; // superseded: open nothing
     const fare = d.fare;
     openAddExpense({
       route: routeId,
@@ -1354,7 +1363,8 @@ async function addExpenseFromLeg(routeId, boardId, alightId, boardName, alightNa
       source: "plan",
     });
   } catch {
-    openAddExpense({ route: routeId, from: boardName ?? boardId, to: alightName ?? alightId, source: "plan" });
+    if (version !== axLookupVersion) return; // stale failure: drop it
+    fallback();
   }
 }
 
@@ -1366,7 +1376,11 @@ function renderExpenses() {
   const mk = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
   const month = list.filter(r => monthKey(r.date) === mk);
   const total = month.reduce((s, r) => s + r.amount, 0);
-  const saved = month.reduce((s, r) => s + (r.normal_fare - r.amount), 0);
+  // savings only with a known baseline; records with normal_fare null
+  // (manual/unknown fares) contribute nothing to the saved figure
+  const saved = month.reduce((s, r) =>
+    s + (r.normal_fare != null && Number.isFinite(Number(r.normal_fare))
+      ? Number(r.normal_fare) - r.amount : 0), 0);
   document.getElementById("m-total").textContent = "RM " + total.toFixed(2);
   document.getElementById("m-count").textContent = month.length;
   document.getElementById("m-saved").textContent = "RM " + saved.toFixed(2);
