@@ -158,6 +158,12 @@ const LOCAL_SUGGESTIONS = [
     aliases: ["kk5", "kediaman kelima", "kk kelima", "kelima", "kolej kediaman kelima"],
   },
   {
+    name: "KK10 — Kolej Kediaman Kesepuluh",
+    kind: "Stop",
+    lat: 3.129867, lon: 101.650516,
+    aliases: ["kk10", "kk sepuluh", "kesepuluh", "kolej kediaman kesepuluh"],
+  },
+  {
     name: "KK8 — Kinabalu Residential College (landmark)",
     kind: "Landmark",
     lat: 3.12999, lon: 101.64944,
