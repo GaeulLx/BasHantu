@@ -25,3 +25,4 @@ data/*
 *.zip
 snapshots/
 data-backup-*.sql
+test-results/
