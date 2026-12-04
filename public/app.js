@@ -454,13 +454,15 @@ async function planJourney(preferredRoute) {
   const sEl = document.getElementById("plan-status");
 
   if (!from || !to) {
-    vEl.classList.remove("hidden");
-    vEl.className = "verdict info";
-    vEl.querySelector(".v").textContent = "Pick where you're going";
-    vEl.querySelector(".r").textContent =
-      "Search a place or stop, tap a chip, or tap the map to pin it.";
+    // inline feedback only: the big verdict block stays hidden so the
+    // centered idle layout is preserved
+    vEl.classList.add("hidden");
     rEl.innerHTML = "";
-    sEl.classList.add("hidden");
+    sEl.classList.remove("hidden");
+    sEl.textContent = from || to
+      ? "Pick the other point to search — a place, stop, chip, or map pin."
+      : "Pick where you're going: search a place or stop, tap a chip, or tap the map to pin it.";
+    updatePlanLayout();
     return;
   }
   go.disabled = true;

@@ -143,6 +143,8 @@ button:disabled { cursor: default; }
   position: absolute; left: 7px; top: 26px; bottom: 26px; width: 1px;
   background: var(--rule-strong);
 }
+/* swap slot: reserve a real 44px row so nothing clips */
+.swap-slot-note { display: none; }
 /* real right-hand gutter across both fields: inputs and labels can
    never reach under the swap control */
 .stop-stack { padding-right: 48px; }
@@ -154,10 +156,15 @@ button:disabled { cursor: default; }
 .stop-dot.dest { border-color: var(--accent); background: var(--accent); }
 .stop-field-wrap { flex: 1; min-width: 0; }
 .stop-label { margin: 0 0 4px; }
-/* swap lives in the gutter, vertically centered between the two fields */
-.swap-mid { position: relative; height: 0; }
+/* swap lives in the gutter, vertically centered between the two fields.
+   The spacer keeps a real 44px slot so the button can never clip or
+   overlap the To label/input; right edge aligns with the gutter. */
+.swap-mid {
+  position: relative; height: 44px; margin: 2px 0;
+  display: flex; align-items: center; justify-content: flex-end;
+}
 .swap-btn {
-  position: absolute; right: 4px; top: -22px; z-index: 2;
+  position: static; z-index: 2;
   width: 44px; height: 44px; min-height: 44px; border-radius: 50%;
   background: var(--surface-2); border: 1px solid var(--rule); color: var(--text-dim);
   display: inline-flex; align-items: center; justify-content: center;
@@ -261,6 +268,11 @@ button:disabled { cursor: default; }
 @media (max-width: 340px) {
   .seq-line { gap: 3px 3px; }
   .seq-item { padding: 2px 6px; font-size: .7rem; }
+  /* keep placeholders readable on the narrowest phones */
+  .stopfield input { font-size: .84rem; }
+  .stopfield input::placeholder { color: var(--text-faint); font-size: .8rem; }
+  .stop-stack { padding-right: 46px; }
+  .planbox { padding: 13px; }
 }
 
 /* manual alternative journey card: mode chips + visible actions */
