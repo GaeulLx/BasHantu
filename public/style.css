@@ -529,3 +529,4 @@ dialog::backdrop { background: rgba(9, 10, 8, .78); }
   .tabbar .tab span { margin-top: 0; font-size: .7rem; }
   .tabbar .tab.active { border-top-color: transparent; border-bottom: 2px solid var(--accent); }
 }
+.walkstrip .ws-warn { color: var(--amber); font-size: .68rem; flex-basis: 100%; }

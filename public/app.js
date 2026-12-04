@@ -807,6 +807,7 @@ function renderPlan(d, vEl, rEl, sEl) {
         <span class="ws-time">${esc(w.walk_min)} min</span>
         <span class="ws-dist">${esc(w.walk_dist_m)} m straight-line · approximate</span>
         ${w.bus_min != null ? `<span class="ws-vs">vs bus ${esc(w.bus_min)} min door-to-door</span>` : ""}
+        ${w.walk_warning ? `<span class="ws-warn">⚠ ${esc(w.walk_warning)}</span>` : ""}
       </div>`; })()
     : "";
 
@@ -953,7 +954,7 @@ function render(d) {
       </div>
       ${tr.status === "Delayed" ? `<div class="t-detail">Running ~${esc(tr.delay_min)} min late (estimate).</div>` : ""}
       ${tr.passed_kk10 ? `<div class="t-detail">Bus already passed KK10 on this lap.</div>` : ""}
-      ${tr.bus_near ? `<div class="t-detail">Last seen near ${esc(tr.bus_near)}${tr.bus_seen_age_sec != null ? ", " + esc(tr.bus_seen_age_sec) + "s ago" : ""}.</div>` : ""}
+      ${tr.bus_near ? `<div class="t-detail">Last seen near ${esc(tr.bus_near)}${tr.bus_seen_age_sec != null ? ", " + esc(tr.bus_seen_age_sec) + "s ago" : ""}${tr.bus_next ? `, heading toward ${esc(tr.bus_next)}` : ""}.</div>` : ""}
     </div>`).join("") ||
     `<div class="empty">${esc(d.reason || "No upcoming trips.")}</div>`;
 
@@ -1087,8 +1088,19 @@ function renderRoute(d) {
   v.querySelector(".v").textContent = d.verdict;
   v.querySelector(".r").textContent = d.reason;
 
-  // route-level stat line (headway rule detail for T789)
-  if (d.route_detail && d.route_detail.rule === "headway") {
+  // route-level stat line (gap rule detail for T789)
+  if (d.route_detail && d.route_detail.rule === "gap") {
+    const rd = d.route_detail;
+    stat.classList.remove("hidden");
+    stat.innerHTML = `Route status: ${badge(d.route_status)} · ` +
+      (rd.minutes_since_bus_passed_boarding != null
+        ? `a bus passed ${esc(d.from.name)} ${rd.minutes_since_bus_passed_boarding} min ago`
+        : "no bus seen passing this stop recently") +
+      ` (normal ≤ ${rd.thresholds?.normal ?? "?"} min, check ≤ ${rd.thresholds?.check ?? "?"} min)` +
+      (rd.observed_vehicles_now != null ? ` · ${rd.observed_vehicles_now} live bus${rd.observed_vehicles_now === 1 ? "" : "es"} on the route now` : "") +
+      (rd.note ? ` · ${esc(rd.note)}` : "") +
+      (rd.service_note ? ` · ${esc(rd.service_note)}` : "");
+  } else if (d.route_detail && d.route_detail.rule === "headway") {
     const rd = d.route_detail;
     stat.classList.remove("hidden");
     stat.innerHTML = `Route status: ${badge(d.route_status)} · ` +
@@ -1109,7 +1121,7 @@ function renderRoute(d) {
         ${badge(tr.status)}
       </div>
       ${tr.status === "Delayed" ? `<div class="t-detail">Running ~${esc(tr.delay_min)} min late (estimate).</div>` : ""}
-      ${tr.bus_near ? `<div class="t-detail">Last seen near ${esc(tr.bus_near)}${tr.bus_seen_age_sec != null ? ", " + esc(tr.bus_seen_age_sec) + "s ago" : ""}.</div>` : ""}
+      ${tr.bus_near ? `<div class="t-detail">Last seen near ${esc(tr.bus_near)}${tr.bus_seen_age_sec != null ? ", " + esc(tr.bus_seen_age_sec) + "s ago" : ""}${tr.bus_next ? `, heading toward ${esc(tr.bus_next)}` : ""}.</div>` : ""}
     </div>`).join("") ||
     `<div class="empty">${esc(d.reason || "No upcoming trips.")}</div>`;
 

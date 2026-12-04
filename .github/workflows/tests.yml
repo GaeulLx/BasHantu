@@ -1,0 +1,31 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Unit + integration tests
+        run: |
+          status=0
+          for f in tests/*.test.js; do
+            if ! node --test "$f"; then status=1; fi
+          done
+          exit $status
+      - name: Browser tests (Playwright, mobile viewport)
+        run: |
+          npx playwright install --with-deps chromium
+          BASE_URL=${{ secrets.PLAYWRIGHT_BASE_URL }} npx playwright test || \
+            npx playwright test --reporter=line
+        env:
+          # When PLAYWRIGHT_BASE_URL is unset, Playwright boots the local
+          # wrangler dev server from playwright.config.js and tests there.
+          CI: "1"

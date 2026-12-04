@@ -79,27 +79,43 @@ export function nearestStops(lat, lon, stops, n = 5) {
 }
 
 /**
- * Compare walking straight-line vs the best bus door-to-door option.
- * walk: minutes for the direct pickup->destination straight line.
- * busMin: best ranked door-to-door bus total (walk+wait+ride+walk), or
- * null when no bus option exists.
- * Returns { walk_min, bus_min, walking_faster, walking_note }.
- * "Within ~5 min" counts as walking-faster so the UI never gives a
- * green Wait verdict for a bus that's no better than walking.
+ * Walking estimates use a 1.4 detour factor on straight-line distance
+ * (a common urban planning rule of thumb) and are labelled approximate.
+ * Walking is only RECOMMENDED (walking_faster=true) when the estimated
+ * walking distance is under 700 m; longer walks are informational.
+ */
+export const WALK_DETOUR = 1.4;
+export const WALK_RECOMMEND_MAX_M = 700;
+
+/**
+ * Compare walking (1.4x straight-line) vs the best bus door-to-door.
+ * busMin: best ranked bus total, or null when no bus option exists.
+ * Returns { walk_min, walk_dist_m, est_dist_m, walking_faster,
+ * walking_note, walk_warning } — walking_faster only true for short
+ * (<700 m estimated) walks; longer walks carry the map warning.
  */
 export function compareWalkOption(lat1, lon1, lat2, lon2, busMin) {
   const dist = haversineM(lat1, lon1, lat2, lon2);
-  const walkMin = Math.max(1, Math.round(walkSec(dist) / 60));
+  const estDist = dist * WALK_DETOUR;
+  const walkMin = Math.max(1, Math.round(walkSec(estDist) / 60));
+  const shortWalk = estDist < WALK_RECOMMEND_MAX_M;
   const walkingFaster =
-    busMin == null ? dist <= 1200 : walkMin <= busMin + 5;
+    busMin == null ? shortWalk : shortWalk && walkMin <= busMin + 5;
   const note = walkingFaster
-    ? `Walking may be faster: about ${walkMin} min (straight-line, approximate).`
+    ? `Walking may be faster: about ${walkMin} min (${Math.round(estDist)} m estimated, straight-line x${WALK_DETOUR} at 4.5 km/h, approximate).`
+    : busMin != null && walkMin <= busMin + 5
+      ? `Walking is about ${walkMin} min (${Math.round(estDist)} m estimated, approximate).`
+      : null;
+  const warning = !shortWalk
+    ? "Walking route may be much longer. Check a map."
     : null;
   return {
     walk_min: walkMin,
     walk_dist_m: Math.round(dist),
+    est_dist_m: Math.round(estDist),
     bus_min: busMin,
     walking_faster: walkingFaster,
     walking_note: note,
+    walk_warning: warning,
   };
 }

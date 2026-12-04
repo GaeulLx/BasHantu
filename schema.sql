@@ -22,6 +22,12 @@ CREATE TABLE IF NOT EXISTS poll_snapshots (
 CREATE INDEX IF NOT EXISTS idx_snapshots_date
   ON poll_snapshots (service_date, poll_ts);
 
+-- Serves "WHERE category = ? ORDER BY poll_ts DESC LIMIT n" (the ghost
+-- matcher + gap rule read path) with an index seek instead of a full
+-- table scan — critical for D1's 5M rows-read/day free cap.
+CREATE INDEX IF NOT EXISTS idx_snapshots_cat_ts
+  ON poll_snapshots (category, poll_ts DESC);
+
 -- polls: one row per category per cron run, success or failure. The gap
 -- between consecutive polls (or failed rows) tells the app which hours
 -- have real recording coverage, and powers "based on X hours of data".
@@ -36,3 +42,7 @@ CREATE TABLE IF NOT EXISTS polls (
 );
 
 CREATE INDEX IF NOT EXISTS idx_polls_ts ON polls (poll_ts DESC);
+
+-- Serves "MAX(poll_ts) WHERE category = ? AND ok = 1" (recorder-health
+-- checks on every API request) without a full scan.
+CREATE INDEX IF NOT EXISTS idx_polls_cat_ts ON polls (category, poll_ts DESC);

@@ -5,7 +5,7 @@
 // watch per the route's rule (fixed-trip vs headway), verdict with the
 // long-way-round guard, and a walk comparison.
 
-import { FEATURED_ROUTES, loopRideSec, isLongWayRound } from "./featured.js";
+import { FEATURED_ROUTES, loopRideSec, isLongWayRound, nearestStopIndex, lastPassTs, classifyGap, GAP_RULE, parseDeadlineSec } from "./featured.js";
 import { serviceRunsOn, findVehicle, projectOntoTrip, statusFor } from "./api.js";
 
 const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -178,6 +178,7 @@ export async function handleFeaturedRoute(request, env) {
         status,
         delay_min: proj ? Math.round(proj.delay_sec / 60) : null,
         bus_near: proj ? proj.near_stop : null,
+        bus_next: proj ? proj.next_stop : null,
         bus_seen_age_sec: found ? found.age : null,
       });
       if (++kept >= 5) break;
@@ -187,65 +188,108 @@ export async function handleFeaturedRoute(request, env) {
     routeStatus = !hasRecentData ? "Insufficient data"
       : seen.length ? "Detected" : "Not detected";
   } else {
-    // headway rule: expected = loop duration / headway; observed = distinct live
-    // vehicles on the route; plus time since last seen near From stop
+    // GAP rule (T789 headway routes): time since the last observed bus
+    // PASSED the boarding stop, using progress along the route across
+    // consecutive snapshots. Thresholds are tunable via GAP_RULE.
     const active = activeHeadwayTrip(cfg.trips, nowSecOfDay, date, weekday, calendar, calendarDates);
     const loopSec = offs[offs.length - 1] - offs[0];
     const headway = active ? active.headway : null;
-    const expected = headway ? Math.max(1, Math.round(loopSec / headway)) : null;
 
-    // live vehicles on this route (latest snapshots)
+    // Pull a 30-snapshot window (~30 min of history — enough pass events
+    // for a 20-min loop with 15-30 min headways, while keeping D1
+    // reads lean; the idx_snapshots_cat_ts index makes this a seek.)
     const snaps = await env.DB.prepare(
       `SELECT poll_ts, vehicles FROM poll_snapshots WHERE category = ?
-       ORDER BY poll_ts DESC LIMIT 3`
+       ORDER BY poll_ts DESC LIMIT 30`
     ).bind(route.category).all();
-    const vehicles = [];
-    let lastSeenNearFrom = null;
-    for (const s of snaps.results ?? []) {
+
+    // Build time-ordered per-vehicle sightings with route progress.
+    // Wrap-aware index: track lap count so progress is monotonic across
+    // the loop restart (idx 21 -> 0 is forward progress, not backward).
+    const allSightings = [];
+    for (const s of [...(snaps.results ?? [])].reverse()) {
       let vs;
       try { vs = JSON.parse(s.vehicles); } catch { continue; }
       for (const v of vs) {
-        if (v[2] !== route.liveRouteId || !(nowSec - v[5] >= 0 && nowSec - v[5] < 300)) continue;
-        if (!vehicles.some((x) => x[0] === v[0])) {
-          vehicles.push(v);
-        }
-        const dist = haversineM(v[3], v[4], fromStop.lat, fromStop.lon);
-        if (dist < 300 && (lastSeenNearFrom == null || v[5] > lastSeenNearFrom)) {
-          lastSeenNearFrom = v[5];
-        }
+        if (v[2] !== route.liveRouteId) continue;
+        const idx = nearestStopIndex(stops, v[3], v[4]);
+        allSightings.push({ ts: v[5], poll_ts: s.poll_ts, vehicleId: v[0], idx });
       }
     }
-    // live-to-static match for this route
-    const staticIds = new Set(cfg.trips.map((t) => t.trip_id));
-    const matchedVehicles = vehicles.filter((v) => staticIds.has(v[1]));
+    // convert to monotonic progress: per vehicle, add loopLength each
+    // time the index wraps backwards (new lap)
+    const byVehicle = new Map();
+    for (const s of allSightings) {
+      if (!byVehicle.has(s.vehicleId)) byVehicle.set(s.vehicleId, []);
+      byVehicle.get(s.vehicleId).push(s);
+    }
+    const boardingIdx = fromStop.seq - 1;
+    const sightings = [];
+    for (const [vid, list] of byVehicle) {
+      list.sort((a, b) => a.ts - b.ts);
+      let laps = 0, prevIdx = null;
+      for (const s of list) {
+        if (prevIdx != null && s.idx < prevIdx - 5) laps++; // wrap
+        const progress = s.idx + laps * stops.length;
+        sightings.push({ ...s, vehicleId: vid, progress, idx: s.idx });
+        prevIdx = s.idx;
+      }
+    }
+    sightings.sort((a, b) => a.ts - b.ts);
 
-    routeStatus = !hasRecentData ? "Insufficient data"
-      : vehicles.length >= (expected ?? 1) ? "Detected"
-      : vehicles.length > 0 ? "Delayed"
-      : "Not detected";
+    // pass event: per-vehicle monotonic progress crosses boardingIdx + laps
+    // (a crossing of ANY occurrence of the boarding stop counts)
+    const passes = [];
+    for (const [vid, list] of byVehicle) {
+      const sorted = sightings.filter((s) => s.vehicleId === vid);
+      const boardingProgresses = new Set();
+      let prevProgress = null;
+      for (const s of sorted) {
+        // all progress values that correspond to the boarding stop
+        // (this lap's and previous laps')
+        for (let lap = 0; lap <= 3; lap++) {
+          const bp = boardingIdx + lap * stops.length;
+          if (prevProgress != null && prevProgress < bp && s.progress >= bp) {
+            passes.push({ ts: s.ts, vehicleId: vid });
+          }
+        }
+        prevProgress = s.progress;
+      }
+    }
+    const lastPass = passes.length ? Math.max(...passes.map((p) => p.ts)) : null;
+    const lastPassMin = lastPass ? (nowSec - lastPass) / 60 : null;
+
+    // recorder freshness within the sighting window
+    const lastSnapTs = snaps.results?.[0]?.poll_ts ?? 0;
+    const recorderFresh = nowSec - lastSnapTs < GAP_RULE.recorderGapMin * 60 && hasRecentData;
+
+    const cls = classifyGap(lastPassMin, recorderFresh, GAP_RULE);
+    routeStatus = cls.status;
+
+    // observed vehicles right now (for display)
+    const recent = sightings.filter((s) => nowSec - s.ts < 300);
+    const observedVehicles = new Set(recent.map((s) => s.vehicleId)).size;
+
     routeDetail = {
-      rule: "headway",
+      rule: "gap",
       loop_min: Math.round(loopSec / 60),
       headway_min: headway ? Math.round(headway / 60) : null,
-      expected_in_service: expected,
-      observed_vehicles: vehicles.length,
-      matched_static: matchedVehicles.length,
-      minutes_since_bus_near_from: lastSeenNearFrom ? Math.round((nowSec - lastSeenNearFrom) / 60) : null,
+      minutes_since_bus_passed_boarding: lastPassMin != null ? Math.round(lastPassMin) : null,
+      observed_vehicles_now: observedVehicles,
+      thresholds: { normal: GAP_RULE.normalMin, check: GAP_RULE.checkMin },
+      note: cls.note,
       service_note: active ? null : "No frequency window active now — service may be off.",
     };
     // departures for display: at headway cadence from now
     if (headway) {
       const first = Math.ceil((nowSecOfDay + 60) / headway) * headway;
       for (let dep = first, i = 0; i < 4; i++, dep += headway) {
-        // is a live vehicle close to From now? mark Detected
-        const nearNow = vehicles.some((v) =>
-          haversineM(v[3], v[4], fromStop.lat, fromStop.lon) < 400 && nowSec - v[5] < 300);
         trips.push({
           trip_id: null,
           board_at: dep,
           board_at_hm: fmtHM(dep),
           arrive_to_hm: fmtHM(dep + rideSec),
-          status: !hasRecentData ? "Insufficient data" : nearNow && i === 0 ? "Detected" : "Not detected",
+          status: i === 0 ? routeStatus : "Not detected",
           delay_min: null,
           bus_near: null,
           bus_seen_age_sec: null,
@@ -262,12 +306,11 @@ export async function handleFeaturedRoute(request, env) {
   // with stale recorder data (Insufficient data) or a possible ghost
   // (Not detected) the timetable alone is not enough to say "Wait".
   let deadlineSec = null;
-  if (deadlineStr && /^\d{1,2}:\d{2}$/.test(deadlineStr)) {
-    const [h, m] = deadlineStr.split(":").map(Number);
-    if (h < 24 && m < 60) {
-      deadlineSec = h * 3600 + m * 60;
-      if (deadlineSec < nowSecOfDay - 600) deadlineSec += 86400;
-    }
+  let deadlinePast = false;
+  const parsedDl = parseDeadlineSec(deadlineStr, nowSecOfDay);
+  if (parsedDl) {
+    deadlineSec = parsedDl.sec;
+    deadlinePast = parsedDl.past;
   }
 
   const boardable = trips.filter((trip) => trip.board_at >= nowSecOfDay);
@@ -275,7 +318,10 @@ export async function handleFeaturedRoute(request, env) {
     (deadlineSec == null || trip.board_at + rideSec <= deadlineSec));
   const next = boardable[0];
   let verdict, reason;
-  if (longWay) {
+  if (deadlinePast) {
+    verdict = "That time has already passed";
+    reason = `${deadlineStr} is earlier than the current time. Enter a time later today, or tap Check without a deadline to see upcoming buses.`;
+  } else if (longWay) {
     verdict = "This bus takes the long way round";
     reason = `About ${Math.round(rideSec / 60)} min by bus vs about ${Math.round(walkSec / 60)} min walking (approximate). Consider walking.`;
   } else if (live) {

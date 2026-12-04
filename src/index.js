@@ -233,12 +233,13 @@ export default {
            (SELECT ok         FROM polls ORDER BY poll_ts DESC LIMIT 1) AS last_ok,
            (SELECT vehicle_count FROM polls ORDER BY poll_ts DESC LIMIT 1) AS last_vehicle_count,
            (SELECT error      FROM polls ORDER BY poll_ts DESC LIMIT 1) AS last_error,
-           (SELECT COUNT(*)   FROM polls) AS total_polls,
-           (SELECT COUNT(*)   FROM polls WHERE ok = 0) AS failed_polls,
+           (SELECT COUNT(*)   FROM polls WHERE poll_ts >= ?) AS total_polls,
+           (SELECT COUNT(*)   FROM polls WHERE ok = 0 AND poll_ts >= ?) AS failed_polls,
            (SELECT COUNT(*)   FROM poll_snapshots WHERE service_date = ?) AS snapshots_today,
            (SELECT service_date FROM poll_snapshots ORDER BY poll_ts DESC LIMIT 1) AS latest_service_date`
       )
-        .bind(malaysiaDate(Math.floor(Date.now() / 1000)))
+        .bind(startOfMalaysiaDay(), startOfMalaysiaDay(),
+              malaysiaDate(Math.floor(Date.now() / 1000)))
         .first();
 
       // Last vehicle count per category, from the newest polls row per
@@ -275,8 +276,8 @@ export default {
         categories,
         snapshots_today: row ? row.snapshots_today : null,
         latest_service_date: row ? row.latest_service_date : null,
-        total_polls: row ? row.total_polls : 0,
-        failed_polls: row ? row.failed_polls : 0,
+        total_polls_today: row ? row.total_polls : 0,
+        failed_polls_today: row ? row.failed_polls : 0,
         rows_written_today: rowsWrittenToday,
         projected_rows_written: projected,
         error_summary: (errorRows.results ?? []).map((r) => ({

@@ -8,6 +8,8 @@
 // circuit -> Phileo. Rider journey modeled: board KK10 (stop
 // 12000801, sequence 14), alight Phileo (stop 12000750, sequence 28).
 
+import { parseDeadlineSec } from "./featured.js";
+
 export const BOARDING_STOP_ID = "12000801"; // KOLEJ KEDIAMAN KESEPULUH (KK10)
 export const BOARDING_SEQ = 14;
 export const ALIGHT_STOP_ID = "12000750"; // MRT PHILEO DAMANSARA PINTU A
@@ -153,7 +155,14 @@ export function projectOntoTrip(cfg, trip, vehicle) {
   if (delay > 43200) delay -= 86400;
   if (delay < -43200) delay += 86400;
 
-  return { seq, delay_sec: Math.round(delay), passed_kk10: passedKK10, near_stop: stops[best].name };
+  return {
+    seq,
+    delay_sec: Math.round(delay),
+    passed_kk10: passedKK10,
+    near_stop: stops[best].name,
+    // next stop along the trip (wrap to first on loops)
+    next_stop: stops[(best + 1) % stops.length].name,
+  };
 }
 
 /**
@@ -221,23 +230,24 @@ export async function handleT815(request, env) {
       delay_min: proj ? Math.round(proj.delay_sec / 60) : null,
       passed_kk10: false,
       bus_near: proj ? proj.near_stop : null,
+      bus_next: proj ? proj.next_stop : null,
       bus_seen_age_sec: found ? found.age : null,
     });
     if (detailed.length >= 5) break;
   }
 
-  // deadline parse: a deadline earlier than now means the rider means
-  // next-day (e.g. "00:30" entered at 23:40) — treat as +24h.
+  // deadline parse: "00:30" at 23:40 means tomorrow (early-morning
+  // wrap); any other past time is genuinely past — clear message, no
+  // wrap, never a false verdict.
   let deadlineSec = null;
   let deadlineValid = false;
+  let deadlinePast = false;
   const nowSecOfDay = secOfDayMYT(nowSec);
-  if (deadlineStr && /^\d{1,2}:\d{2}$/.test(deadlineStr)) {
-    const [h, m] = deadlineStr.split(":").map(Number);
-    if (h < 24 && m < 60) {
-      deadlineSec = h * 3600 + m * 60;
-      if (deadlineSec < nowSecOfDay - 600) deadlineSec += 86400;
-      deadlineValid = true;
-    }
+  const parsed = parseDeadlineSec(deadlineStr, nowSecOfDay);
+  if (parsed) {
+    deadlineSec = parsed.sec;
+    deadlineValid = true;
+    deadlinePast = parsed.past;
   }
 
   // timetable validity: calendar covers a fixed window; past it the
@@ -261,6 +271,9 @@ export async function handleT815(request, env) {
   if (!deadlineValid) {
     verdict = "Enter a deadline to get a verdict";
     reason = "Showing next scheduled trips without a deadline.";
+  } else if (deadlinePast) {
+    verdict = "That time has already passed";
+    reason = `${deadlineStr} is earlier than the current time. Enter a time later today, or tap Check without a deadline to see upcoming buses.`;
   } else if (best) {
     verdict = "Wait";
     reason = `The bus is estimated to reach Phileo around ${fmtHM(best.arrival_at)}, due by ${fmtHM(deadlineSec)}.`;

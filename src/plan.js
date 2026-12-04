@@ -232,7 +232,16 @@ function parseDeadline(value, now) {
   const [hours, minutes] = value.split(":").map(Number);
   if (hours > 23 || minutes > 59) return null;
   const deadline = hours * 3600 + minutes * 60;
-  return deadline < now - 600 ? deadline + 86400 : deadline;
+  // early-morning times in the late evening mean tomorrow; any other
+  // past time is genuinely past — return -1 so callers show a clear
+  // message instead of wrapping +24h into a false verdict.
+  if (deadline < now) {
+    const earlyMorning = deadline < 5 * 3600;
+    const lateEvening = now >= 20 * 3600;
+    if (earlyMorning && lateEvening) return deadline + 86400;
+    return -1;
+  }
+  return deadline;
 }
 
 export function recommendBus(routes, deadline, now, preferredRoute) {
@@ -322,7 +331,10 @@ export async function handlePlan(request, env) {
 
   candidates.sort((a, b) => a.departures[0].board_at - b.departures[0].board_at);
   const deadlineSec = parseDeadline(deadlineStr, nowSecOfDay);
-  const recommendation = !candidates.length
+  const recommendation = deadlineSec === -1
+    ? { verdict: "That time has already passed",
+        reason: `${deadlineStr} is earlier than the current time. Enter a time later today, or plan without a deadline.` }
+    : !candidates.length
     ? { verdict: "No direct bus found", reason: "No upcoming direct bus serves both stops in this direction." }
     : deadlineSec != null || url.searchParams.has("preferred_route")
       ? recommendBus(candidates, deadlineSec, nowSecOfDay, url.searchParams.get("preferred_route"))
@@ -550,6 +562,20 @@ export async function handlePlanCoords(request, env) {
 
   const walkOpt = compareWalkOption(flat, flon, tlat, tlon, ranked[0]?.total_min ?? null);
   const deadlineSec = parseDeadline(deadlineStr, nowSecOfDay);
+  if (deadlineSec === -1) {
+    return Response.json({
+      now_ts: nowSec,
+      pickup: { stops: pickupStops },
+      destination: { stops: destStops },
+      deadline: deadlineStr ?? null,
+      verdict: "That time has already passed",
+      reason: `${deadlineStr} is earlier than the current time. Enter a time later today, or plan without a deadline.`,
+      routes: [],
+      total_candidates: 0,
+      walk: walkOpt,
+      note: "Direct routes only (no transfers). Walk times are straight-line approximations.",
+    });
+  }
   const walkOnTime = deadlineSec == null || nowSecOfDay + walkOpt.walk_min * 60 <= deadlineSec;
   // rail was computed above, before the no-nearby-bus-stop early return
   // any timetable-backed transit option (direct or transfer) suppresses
