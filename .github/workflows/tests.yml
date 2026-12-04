@@ -23,6 +23,9 @@ jobs:
       - name: Browser tests (Playwright, mobile viewport)
         run: |
           npx playwright install --with-deps chromium
+          # local D1 must have the schema before the dev server boots:
+          # route_status is read by the status endpoints under test
+          npx wrangler d1 execute bashantu --local --file schema.sql
           if [ -n "${PLAYWRIGHT_BASE_URL:-}" ]; then
             BASE_URL="$PLAYWRIGHT_BASE_URL" npx playwright test
           else
