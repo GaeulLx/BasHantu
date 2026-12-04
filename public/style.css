@@ -73,6 +73,7 @@ h2 {
   body { padding-top: 34px; }
   .plan-layout.idle { display: flex; justify-content: center; }
   .plan-layout.idle .plan-side { width: 460px; }
+  .plan-layout.idle .plan-main { display: none; }
 }
 
 /* ---------- forms ---------- */

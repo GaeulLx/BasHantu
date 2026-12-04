@@ -123,14 +123,6 @@ attachAutocomplete("fav-input", "fav-ac", (sel) => {
   favTypedSelection = sel ? { name: sel.name, lat: sel.lat, lon: sel.lon } : null;
 });
 
-function goPlan(fromId, toId) {
-  // legacy quick-trip entry point: resolve both stops to coordinates
-  // and run the coordinate planner (kept for tests/power users)
-  planFrom = null;
-  planTo = null;
-  planJourney();
-}
-
 // Resolve a selection or (developer-only) typed lat,lon to a point.
 // The visible UI only offers places/stops/pins; the lat,lon parser is
 // kept for tests and power users.
@@ -471,6 +463,7 @@ function toggleMap() {
   if (mapShown && map) map.invalidateSize();
 }
 
+let planRequest = 0; // stale-search guard: only the latest lands
 async function planJourney(preferredRoute) {
   const from = resolvePoint(planFrom, document.getElementById("from-input").value);
   const to = resolvePoint(planTo, document.getElementById("to-input").value);
@@ -492,15 +485,18 @@ async function planJourney(preferredRoute) {
     updatePlanLayout();
     return;
   }
+  const version = ++planRequest;
   go.disabled = true;
   go.textContent = "…";
-  vEl.classList.remove("hidden");
-  vEl.className = "verdict info";
-  vEl.querySelector(".v").textContent = "Planning…";
-  vEl.querySelector(".r").textContent = "Checking timetables and live buses.";
+  // single inline loading message near Find routes; the big verdict
+  // and the results panel stay hidden until a real result/error lands.
+  // Clearing the results returns repeat searches to the inline-loading
+  // idle layout immediately.
+  vEl.classList.add("hidden");
   rEl.innerHTML = "";
   sEl.classList.remove("hidden");
   sEl.textContent = "Planning…";
+  updatePlanLayout();
   try {
     // ALWAYS the coordinate path: works for stops and non-stop points
     const q = new URLSearchParams({
@@ -509,18 +505,23 @@ async function planJourney(preferredRoute) {
     if (dl) q.set("deadline", dl);
     if (preferredRoute) q.set("preferred_route", preferredRoute);
     const r = await fetch("/api/plan-coords?" + q);
+    const d = await r.json().catch(() => ({}));
+    if (version !== planRequest) return; // superseded search: drop it
     if (!r.ok) {
       let msg = `API error (${r.status})`;
-      try { const j = await r.json(); if (j.error) msg = j.error; } catch {}
+      if (d.error) msg = d.error;
       renderPlan({ error: msg }, vEl, rEl, sEl);
     } else {
-      renderPlan(await r.json(), vEl, rEl, sEl);
+      renderPlan(d, vEl, rEl, sEl);
     }
   } catch (e) {
+    if (version !== planRequest) return; // stale failure: drop it
     renderPlan({ error: "Could not reach the API: " + e.message }, vEl, rEl, sEl);
   } finally {
-    go.disabled = false;
-    go.textContent = "Plan";
+    if (version === planRequest) {
+      go.disabled = false;
+      go.textContent = "Find routes";
+    }
   }
 }
 
