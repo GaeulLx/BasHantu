@@ -59,3 +59,18 @@ CREATE TABLE IF NOT EXISTS route_status (
   computed_ts  INTEGER NOT NULL,        -- unix seconds, computation time
   status       TEXT    NOT NULL         -- compact JSON payload
 );
+
+-- network_calendars / app_config / routes_static / stops_static are
+-- data tables populated by the static-GTFS loader (wrangler d1 execute
+-- from the repo root, or tools/seed-local-d1.mjs for local dev/CI).
+-- Shapes are documented here for fresh-setup reference.
+CREATE TABLE IF NOT EXISTS app_config (
+  key         TEXT PRIMARY KEY,         -- t815_static | t789_static | network_loaded_ts
+  value       TEXT NOT NULL,            -- JSON payload
+  updated_ts  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS network_calendars (
+  category    TEXT PRIMARY KEY,         -- rapid-bus-kl | rapid-bus-mrtfeeder
+  data        TEXT NOT NULL             -- {calendar:[], calendar_dates:[]}
+);
