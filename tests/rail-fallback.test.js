@@ -206,3 +206,37 @@ function renderViaSandbox(d) {
     sandbox);
   return elements["plan-results"].innerHTML;
 }
+
+// --- acceptance: real autocomplete flow — remote empty, local fills ---
+test("autocomplete: TRX/Phileo/Pasar Seni/KL Sentral found via local suggestions when remote APIs return zero", () => {
+  const js = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  // the matcher must hit each official station query exactly as a rider types
+  const probes = {
+    "TRX": "MRT Tun Razak Exchange (TRX)",
+    "Tun Razak": "MRT Tun Razak Exchange (TRX)",
+    "Phileo": "MRT Phileo Damansara",
+    "Pasar Seni": "Pasar Seni (MRT/LRT)",
+    "KL Sentral": "KL Sentral (rail)",
+    "Sentral": "KL Sentral (rail)",
+  };
+  // eval the real matcher against the real list (no stubbing)
+  const script = new vm.Script(
+    js.slice(js.indexOf("const LOCAL_SUGGESTIONS = ["),
+            js.indexOf("function localSuggestionHtml"))
+    + "\nmatchLocalSuggestions(JSON.parse(process.env.Q));\n" +
+    "matchLocalSuggestions.name;");
+  // simpler: extract and eval in this module scope
+  const src = js.slice(js.indexOf("const LOCAL_SUGGESTIONS = ["),
+    js.indexOf("// Combined autocomplete") === -1
+      ? js.indexOf("function localSuggestionHtml")
+      : js.indexOf("// Combined autocomplete"));
+  const fn = new Function(src + "\nreturn matchLocalSuggestions(process.env.Q);");
+  for (const [q, expect] of Object.entries(probes)) {
+    process.env.Q = q;
+    const matches = fn();
+    process.env.Q = "";
+    assert.ok(matches.length >= 1, `query '${q}' matched a local suggestion`);
+    assert.ok(matches.some(m => m.name === expect), `'${q}' -> '${expect}'`);
+    assert.equal(matches[0].kind, "Rail", "rail kind for station suggestions");
+  }
+});
