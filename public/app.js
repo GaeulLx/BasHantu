@@ -667,13 +667,16 @@ function renderPlan(d, vEl, rEl, sEl) {
         <svg class="icon" aria-hidden="true"><use href="${MODE_ICON[m.mode] ?? "#i-bus"}"/></svg>
         <span>${esc(m.label)}</span>
       </span>`).join("");
-    const steps = (ms.steps || []).map((st, i) => `
-      <div class="dep"><span class="dep-t mono">${i + 1}</span><span class="dep-arr">${esc(st)}</span></div>`).join("");
+    // semantic ordered list in travel order: stable number column,
+    // left-aligned text (the reused .dep row was right-aligning and
+    // scrambling on narrow phones)
+    const steps = (ms.steps || []).length ? `
+      <ol class="manual-steps">
+        ${(ms.steps || []).map((st) => `<li>${esc(st)}</li>`).join("")}
+      </ol>` : "";
     const links = (ms.links || []).map((l) =>
       `<a class="manual-link" href="${esc(l.url)}" rel="noopener">${esc(l.text)}</a>`).join("");
-    // progressive disclosure: icon summary + mode chips + check-times
-    // visible; steps and secondary info only if the rider wants them
-    const hasDetail = steps.length > 0 || links.length > 0;
+    const hasDetail = ms.steps?.length > 0 || links.length > 0;
     // compact sequence from the derived modes: shuttle → walk → bus
     // legs (actual route codes only) → transfer; shuttle/walk minutes
     // are NOT invented, so they appear as icons without a number
@@ -697,9 +700,12 @@ function renderPlan(d, vEl, rEl, sEl) {
         ${hasDetail ? `
         <details class="disclose">
           <summary>Steps and shuttle info</summary>
-          <div class="deps">${steps}</div>
-          ${links ? `<div class="manual-links">${links}</div>` : ""}
-          <div class="t-detail">${esc(ms.note ?? "")}</div>
+          ${steps}
+          <div class="t-detail manual-note">
+            ${esc(ms.note ?? "")}
+            ${links ? `<span class="manual-links">${links}</span>` : ""}
+          </div>
+          ${ms.shuttle_hint ? `<div class="shuttle-hint">${ms.shuttle_hint}</div>` : ""}
         </details>` : `<div class="t-detail">${esc(ms.note ?? "")}</div>`}
       </div>`;
   };
@@ -709,6 +715,17 @@ function renderPlan(d, vEl, rEl, sEl) {
     `<li>${esc(s.name)} — ${esc(s.dist_m)} m, ${esc(s.walk_min)} min walk</li>`).join("");
   const hasNear = !!(d.pickup?.stops?.length || d.destination?.stops?.length);
 
+  // shuttle hint + service caveat + verified central link, grouped in
+  // one disclosure (used by both the no-route card and, when a manual
+  // alternative exists, its own disclosure — never duplicated per card)
+  const hint = (d.shuttle_guidance || []).map((g) => {
+    const link = g.central_page
+      ? ` <a href="${esc(g.central_page.url)}" rel="noopener">${esc(g.central_page.text)}</a>`
+      : "";
+    return `<div class="dep"><span class="dep-arr">${esc(g.label)} — ${esc(g.via)}.</span></div>` +
+      (g.service_note ? `<div class="t-detail">${esc(g.service_note)}${link}</div>` : "");
+  }).join("");
+
   const noRouteCard = () => {
     // Consider Grab appears ONLY on the explicit fallback verdict —
     // never inferred from other payload shapes
@@ -716,13 +733,6 @@ function renderPlan(d, vEl, rEl, sEl) {
     const walk = d.walk?.walking_faster && d.walk.walk_min != null
       ? `Walking is about ${esc(d.walk.walk_min)} min (${esc(d.walk.walk_dist_m)} m straight-line, approximate).`
       : "";
-    // partial shuttle hint kept in the disclosure even with no nearby stops
-    const hint = (d.shuttle_guidance || []).map((g) => {
-      const link = g.central_page
-        ? ` <a href="${esc(g.central_page.url)}" rel="noopener">${esc(g.central_page.text)}</a>`
-        : "";
-      return `<div class="dep"><span class="dep-arr">${esc(g.label)} — ${esc(g.via)}.${link}</span></div>`;
-    }).join("");
     const nearSections =
       (d.pickup?.stops?.length ? `<div class="nk">Near pickup</div><ul class="near-list">${nearList(d.pickup.stops)}</ul>` : "") +
       (d.destination?.stops?.length ? `<div class="nk">Near destination</div><ul class="near-list">${nearList(d.destination.stops)}</ul>` : "");
@@ -768,7 +778,7 @@ function renderPlan(d, vEl, rEl, sEl) {
         : "") +
       (d.routes || []).map(routeCard).join("") +
       (d.itineraries || []).map(itineraryCard).join("") +
-      (d.manual_sequence ? manualCard(d.manual_sequence) : "") +
+      (d.manual_sequence ? manualCard({ ...d.manual_sequence, shuttle_hint: hint }) : "") +
       (hasNear ? `
       <details class="disclose near-disclose">
         <summary>Nearby stops</summary>
