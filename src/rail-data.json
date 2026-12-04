@@ -1,0 +1,1196 @@
+{
+ "AG": {
+  "id": "AG",
+  "short": "AGL",
+  "name": "Ampang Line",
+  "category": "LRT",
+  "color": "e57200",
+  "stations": [
+   {
+    "id": "AG1",
+    "name": "SENTUL TIMUR",
+    "lat": 3.185897,
+    "lon": 101.695217
+   },
+   {
+    "id": "AG10",
+    "name": "PUDU",
+    "lat": 3.134879,
+    "lon": 101.711957
+   },
+   {
+    "id": "AG11",
+    "name": "CHAN SOW LIN",
+    "lat": 3.128105,
+    "lon": 101.715637
+   },
+   {
+    "id": "AG12",
+    "name": "MIHARJA",
+    "lat": 3.120973,
+    "lon": 101.717922
+   },
+   {
+    "id": "AG13",
+    "name": "MALURI",
+    "lat": 3.12329,
+    "lon": 101.727283
+   },
+   {
+    "id": "AG14",
+    "name": "PANDAN JAYA",
+    "lat": 3.130141,
+    "lon": 101.739122
+   },
+   {
+    "id": "AG15",
+    "name": "PANDAN INDAH",
+    "lat": 3.134581,
+    "lon": 101.746509
+   },
+   {
+    "id": "AG16",
+    "name": "CEMPAKA",
+    "lat": 3.138324,
+    "lon": 101.752979
+   },
+   {
+    "id": "AG17",
+    "name": "CAHAYA",
+    "lat": 3.140575,
+    "lon": 101.756677
+   },
+   {
+    "id": "AG18",
+    "name": "AMPANG",
+    "lat": 3.150318,
+    "lon": 101.760049
+   },
+   {
+    "id": "AG2",
+    "name": "SENTUL",
+    "lat": 3.178484,
+    "lon": 101.695542
+   },
+   {
+    "id": "AG3",
+    "name": "TITIWANGSA",
+    "lat": 3.173497,
+    "lon": 101.695367
+   },
+   {
+    "id": "AG4",
+    "name": "WTCKL",
+    "lat": 3.166333,
+    "lon": 101.693586
+   },
+   {
+    "id": "AG5",
+    "name": "SULTAN ISMAIL",
+    "lat": 3.161245,
+    "lon": 101.694109
+   },
+   {
+    "id": "AG6",
+    "name": "BANDARAYA - UOB",
+    "lat": 3.155567,
+    "lon": 101.694485
+   },
+   {
+    "id": "AG7",
+    "name": "MASJID JAMEK",
+    "lat": 3.14927,
+    "lon": 101.696377
+   },
+   {
+    "id": "AG8",
+    "name": "PLAZA RAKYAT",
+    "lat": 3.144049,
+    "lon": 101.702105
+   },
+   {
+    "id": "AG9",
+    "name": "HANG TUAH",
+    "lat": 3.140012,
+    "lon": 101.705984
+   }
+  ]
+ },
+ "KJ": {
+  "id": "KJ",
+  "short": "KJL",
+  "name": "Kelana Jaya Line",
+  "category": "LRT",
+  "color": "D50032",
+  "stations": [
+   {
+    "id": "KJ1",
+    "name": "GOMBAK",
+    "lat": 3.231793,
+    "lon": 101.724427
+   },
+   {
+    "id": "KJ10",
+    "name": "KLCC",
+    "lat": 3.158935,
+    "lon": 101.713287
+   },
+   {
+    "id": "KJ11",
+    "name": "KAMPUNG BARU - CBP COOPBANK PERTAMA",
+    "lat": 3.161386,
+    "lon": 101.706608
+   },
+   {
+    "id": "KJ12",
+    "name": "DANG WANGI",
+    "lat": 3.156942,
+    "lon": 101.701975
+   },
+   {
+    "id": "KJ13",
+    "name": "MASJID JAMEK",
+    "lat": 3.149714,
+    "lon": 101.696815
+   },
+   {
+    "id": "KJ14",
+    "name": "PASAR SENI",
+    "lat": 3.142439,
+    "lon": 101.69531
+   },
+   {
+    "id": "KJ15",
+    "name": "KL SENTRAL - REDONE",
+    "lat": 3.13442,
+    "lon": 101.68625
+   },
+   {
+    "id": "KJ16",
+    "name": "BANGSAR - BANK RAKYAT",
+    "lat": 3.127588,
+    "lon": 101.679062
+   },
+   {
+    "id": "KJ17",
+    "name": "ABDULLAH HUKUM",
+    "lat": 3.118735,
+    "lon": 101.672897
+   },
+   {
+    "id": "KJ18",
+    "name": "KERINCHI",
+    "lat": 3.115506,
+    "lon": 101.668572
+   },
+   {
+    "id": "KJ19",
+    "name": "UNIVERSITI",
+    "lat": 3.114616,
+    "lon": 101.661639
+   },
+   {
+    "id": "KJ2",
+    "name": "TAMAN MELATI",
+    "lat": 3.219558,
+    "lon": 101.72197
+   },
+   {
+    "id": "KJ20",
+    "name": "TAMAN JAYA",
+    "lat": 3.104086,
+    "lon": 101.645248
+   },
+   {
+    "id": "KJ21",
+    "name": "ASIA JAYA",
+    "lat": 3.104343,
+    "lon": 101.637695
+   },
+   {
+    "id": "KJ22",
+    "name": "TAMAN PARAMOUNT",
+    "lat": 3.104716,
+    "lon": 101.623192
+   },
+   {
+    "id": "KJ23",
+    "name": "TAMAN BAHAGIA",
+    "lat": 3.11079,
+    "lon": 101.612856
+   },
+   {
+    "id": "KJ24",
+    "name": "KELANA JAYA",
+    "lat": 3.112497,
+    "lon": 101.6043
+   },
+   {
+    "id": "KJ25",
+    "name": "LEMBAH SUBANG",
+    "lat": 3.112094,
+    "lon": 101.591034
+   },
+   {
+    "id": "KJ26",
+    "name": "ARA DAMANSARA",
+    "lat": 3.108643,
+    "lon": 101.586372
+   },
+   {
+    "id": "KJ27",
+    "name": "GLENMARIE",
+    "lat": 3.094732,
+    "lon": 101.590622
+   },
+   {
+    "id": "KJ28",
+    "name": "SUBANG JAYA",
+    "lat": 3.08466,
+    "lon": 101.588127
+   },
+   {
+    "id": "KJ29",
+    "name": "SS 15",
+    "lat": 3.075972,
+    "lon": 101.585983
+   },
+   {
+    "id": "KJ3",
+    "name": "WANGSA MAJU",
+    "lat": 3.205751,
+    "lon": 101.731796
+   },
+   {
+    "id": "KJ30",
+    "name": "SS 18",
+    "lat": 3.067182,
+    "lon": 101.585945
+   },
+   {
+    "id": "KJ31",
+    "name": "USJ 7",
+    "lat": 3.054956,
+    "lon": 101.592194
+   },
+   {
+    "id": "KJ32",
+    "name": "TAIPAN",
+    "lat": 3.04815,
+    "lon": 101.590233
+   },
+   {
+    "id": "KJ33",
+    "name": "WAWASAN",
+    "lat": 3.035062,
+    "lon": 101.588348
+   },
+   {
+    "id": "KJ34",
+    "name": "USJ 21",
+    "lat": 3.029881,
+    "lon": 101.581711
+   },
+   {
+    "id": "KJ35",
+    "name": "ALAM MEGAH",
+    "lat": 3.023151,
+    "lon": 101.572029
+   },
+   {
+    "id": "KJ36",
+    "name": "SUBANG ALAM",
+    "lat": 3.009421,
+    "lon": 101.572281
+   },
+   {
+    "id": "KJ37",
+    "name": "PUTRA HEIGHTS",
+    "lat": 2.996227,
+    "lon": 101.575462
+   },
+   {
+    "id": "KJ4",
+    "name": "SRI RAMPAI",
+    "lat": 3.199176,
+    "lon": 101.73747
+   },
+   {
+    "id": "KJ5",
+    "name": "SETIAWANGSA",
+    "lat": 3.17576,
+    "lon": 101.73584
+   },
+   {
+    "id": "KJ6",
+    "name": "JELATEK",
+    "lat": 3.167204,
+    "lon": 101.735344
+   },
+   {
+    "id": "KJ7",
+    "name": "DATO' KERAMAT",
+    "lat": 3.16509,
+    "lon": 101.73184
+   },
+   {
+    "id": "KJ8",
+    "name": "DAMAI",
+    "lat": 3.164406,
+    "lon": 101.724489
+   },
+   {
+    "id": "KJ9",
+    "name": "AMPANG PARK",
+    "lat": 3.159894,
+    "lon": 101.719017
+   }
+  ]
+ },
+ "PH": {
+  "id": "PH",
+  "short": "SPL",
+  "name": "Sri Petaling Line",
+  "category": "LRT",
+  "color": "76232f",
+  "stations": [
+   {
+    "id": "SP1",
+    "name": "SENTUL TIMUR",
+    "lat": 3.185897,
+    "lon": 101.695217
+   },
+   {
+    "id": "SP10",
+    "name": "PUDU",
+    "lat": 3.134879,
+    "lon": 101.711957
+   },
+   {
+    "id": "SP11",
+    "name": "CHAN SOW LIN",
+    "lat": 3.128105,
+    "lon": 101.715637
+   },
+   {
+    "id": "SP12",
+    "name": "CHERAS",
+    "lat": 3.112609,
+    "lon": 101.714178
+   },
+   {
+    "id": "SP13",
+    "name": "SALAK SELATAN",
+    "lat": 3.102201,
+    "lon": 101.706179
+   },
+   {
+    "id": "SP14",
+    "name": "BANDAR TUN RAZAK",
+    "lat": 3.089576,
+    "lon": 101.712466
+   },
+   {
+    "id": "SP15",
+    "name": "BANDAR TASIK SELATAN",
+    "lat": 3.076058,
+    "lon": 101.711107
+   },
+   {
+    "id": "SP16",
+    "name": "SUNGAI BESI",
+    "lat": 3.063842,
+    "lon": 101.708062
+   },
+   {
+    "id": "SP17",
+    "name": "BUKIT JALIL",
+    "lat": 3.058196,
+    "lon": 101.692125
+   },
+   {
+    "id": "SP18",
+    "name": "SRI PETALING",
+    "lat": 3.061445,
+    "lon": 101.687074
+   },
+   {
+    "id": "SP19",
+    "name": "AWAN BESAR",
+    "lat": 3.062131,
+    "lon": 101.670555
+   },
+   {
+    "id": "SP2",
+    "name": "SENTUL",
+    "lat": 3.178484,
+    "lon": 101.695542
+   },
+   {
+    "id": "SP20",
+    "name": "MUHIBBAH",
+    "lat": 3.062229,
+    "lon": 101.662552
+   },
+   {
+    "id": "SP21",
+    "name": "ALAM SUTERA",
+    "lat": 3.0547,
+    "lon": 101.656468
+   },
+   {
+    "id": "SP22",
+    "name": "KINRARA BK5",
+    "lat": 3.050506,
+    "lon": 101.644294
+   },
+   {
+    "id": "SP24",
+    "name": "IOI PUCHONG JAYA",
+    "lat": 3.048101,
+    "lon": 101.62095
+   },
+   {
+    "id": "SP25",
+    "name": "PUSAT BANDAR PUCHONG",
+    "lat": 3.033194,
+    "lon": 101.616057
+   },
+   {
+    "id": "SP26",
+    "name": "TAMAN PERINDUSTRIAN PUCHONG",
+    "lat": 3.022814,
+    "lon": 101.613514
+   },
+   {
+    "id": "SP27",
+    "name": "BANDAR PUTERI",
+    "lat": 3.017111,
+    "lon": 101.612855
+   },
+   {
+    "id": "SP28",
+    "name": "PUCHONG PERDANA",
+    "lat": 3.007913,
+    "lon": 101.605021
+   },
+   {
+    "id": "SP29",
+    "name": "PUCHONG PRIMA",
+    "lat": 2.999808,
+    "lon": 101.596692
+   },
+   {
+    "id": "SP3",
+    "name": "TITIWANGSA",
+    "lat": 3.173497,
+    "lon": 101.695367
+   },
+   {
+    "id": "SP31",
+    "name": "PUTRA HEIGHTS",
+    "lat": 2.996016,
+    "lon": 101.575521
+   },
+   {
+    "id": "SP4",
+    "name": "WTCKL",
+    "lat": 3.166333,
+    "lon": 101.693586
+   },
+   {
+    "id": "SP5",
+    "name": "SULTAN ISMAIL",
+    "lat": 3.161245,
+    "lon": 101.694109
+   },
+   {
+    "id": "SP6",
+    "name": "BANDARAYA - UOB",
+    "lat": 3.155567,
+    "lon": 101.694485
+   },
+   {
+    "id": "SP7",
+    "name": "MASJID JAMEK",
+    "lat": 3.14927,
+    "lon": 101.696377
+   },
+   {
+    "id": "SP8",
+    "name": "PLAZA RAKYAT",
+    "lat": 3.144049,
+    "lon": 101.702105
+   },
+   {
+    "id": "SP9",
+    "name": "HANG TUAH",
+    "lat": 3.140012,
+    "lon": 101.705984
+   }
+  ]
+ },
+ "KGL": {
+  "id": "KGL",
+  "short": "KGL",
+  "name": "Kajang Line",
+  "category": "MRT",
+  "color": "047940",
+  "stations": [
+   {
+    "id": "KG04",
+    "name": "KWASA DAMANSARA",
+    "lat": 3.176146,
+    "lon": 101.572052
+   },
+   {
+    "id": "KG05",
+    "name": "KWASA SENTRAL",
+    "lat": 3.170112,
+    "lon": 101.564651
+   },
+   {
+    "id": "KG06",
+    "name": "KOTA DAMANSARA",
+    "lat": 3.150134,
+    "lon": 101.57869
+   },
+   {
+    "id": "KG07",
+    "name": "SURIAN",
+    "lat": 3.14948,
+    "lon": 101.593925
+   },
+   {
+    "id": "KG08",
+    "name": "MUTIARA DAMANSARA",
+    "lat": 3.155301,
+    "lon": 101.609077
+   },
+   {
+    "id": "KG09",
+    "name": "BANDAR UTAMA",
+    "lat": 3.14671,
+    "lon": 101.618599
+   },
+   {
+    "id": "KG10",
+    "name": "TAMAN TUN DR ISMAIL",
+    "lat": 3.13613,
+    "lon": 101.630539
+   },
+   {
+    "id": "KG12",
+    "name": "PHILEO DAMANSARA",
+    "lat": 3.129864,
+    "lon": 101.642471
+   },
+   {
+    "id": "KG13",
+    "name": "PUSAT BANDAR DAMANSARA",
+    "lat": 3.143444,
+    "lon": 101.662857
+   },
+   {
+    "id": "KG14",
+    "name": "SEMANTAN",
+    "lat": 3.150977,
+    "lon": 101.665497
+   },
+   {
+    "id": "KG15",
+    "name": "MUZIUM NEGARA",
+    "lat": 3.137317,
+    "lon": 101.687336
+   },
+   {
+    "id": "KG16",
+    "name": "PASAR SENI",
+    "lat": 3.142293265,
+    "lon": 101.6955642
+   },
+   {
+    "id": "KG17",
+    "name": "MERDEKA",
+    "lat": 3.141969,
+    "lon": 101.70205
+   },
+   {
+    "id": "KG18A",
+    "name": "BUKIT BINTANG",
+    "lat": 3.146503,
+    "lon": 101.710947
+   },
+   {
+    "id": "KG20",
+    "name": "TUN RAZAK EXCHANGE",
+    "lat": 3.142403,
+    "lon": 101.720156
+   },
+   {
+    "id": "KG21",
+    "name": "COCHRANE",
+    "lat": 3.132829,
+    "lon": 101.722962
+   },
+   {
+    "id": "KG22",
+    "name": "MALURI",
+    "lat": 3.123623,
+    "lon": 101.727809
+   },
+   {
+    "id": "KG23",
+    "name": "TAMAN PERTAMA",
+    "lat": 3.112547,
+    "lon": 101.729371
+   },
+   {
+    "id": "KG24",
+    "name": "TAMAN MIDAH",
+    "lat": 3.104505,
+    "lon": 101.732186
+   },
+   {
+    "id": "KG25",
+    "name": "TAMAN MUTIARA",
+    "lat": 3.090989,
+    "lon": 101.740453
+   },
+   {
+    "id": "KG26",
+    "name": "TAMAN CONNAUGHT",
+    "lat": 3.079172,
+    "lon": 101.74522
+   },
+   {
+    "id": "KG27",
+    "name": "TAMAN SUNTEX",
+    "lat": 3.071578,
+    "lon": 101.763552
+   },
+   {
+    "id": "KG28",
+    "name": "SRI RAYA",
+    "lat": 3.062273,
+    "lon": 101.772899
+   },
+   {
+    "id": "KG29",
+    "name": "BANDAR TUN HUSSEIN ONN",
+    "lat": 3.048223,
+    "lon": 101.775109
+   },
+   {
+    "id": "KG30",
+    "name": "BATU 11 CHERAS",
+    "lat": 3.041339,
+    "lon": 101.773383
+   },
+   {
+    "id": "KG31",
+    "name": "BUKIT DUKUNG",
+    "lat": 3.026413,
+    "lon": 101.771072
+   },
+   {
+    "id": "KG33",
+    "name": "SUNGAI JERNIH",
+    "lat": 3.000948,
+    "lon": 101.783857
+   },
+   {
+    "id": "KG34",
+    "name": "STADIUM KAJANG",
+    "lat": 2.994514,
+    "lon": 101.786338
+   },
+   {
+    "id": "KG35",
+    "name": "KAJANG",
+    "lat": 2.982778,
+    "lon": 101.790278
+   }
+  ]
+ },
+ "PYL": {
+  "id": "PYL",
+  "short": "PYL",
+  "name": "Putrajaya Line",
+  "category": "MRT",
+  "color": "FFCD00",
+  "stations": [
+   {
+    "id": "PY01",
+    "name": "KWASA DAMANSARA",
+    "lat": 3.1763324,
+    "lon": 101.5721456
+   },
+   {
+    "id": "PY03",
+    "name": "KAMPUNG SELAMAT",
+    "lat": 3.197266,
+    "lon": 101.578499
+   },
+   {
+    "id": "PY04",
+    "name": "SUNGAI BULOH",
+    "lat": 3.206429,
+    "lon": 101.581779
+   },
+   {
+    "id": "PY05",
+    "name": "DAMANSARA DAMAI",
+    "lat": 3.199892,
+    "lon": 101.592623
+   },
+   {
+    "id": "PY06",
+    "name": "SRI DAMANSARA BARAT",
+    "lat": 3.198197,
+    "lon": 101.608302
+   },
+   {
+    "id": "PY07",
+    "name": "SRI DAMANSARA SENTRAL",
+    "lat": 3.198815,
+    "lon": 101.621396
+   },
+   {
+    "id": "PY08",
+    "name": "SRI DAMANSARA TIMUR",
+    "lat": 3.207832,
+    "lon": 101.628716
+   },
+   {
+    "id": "PY09",
+    "name": "METRO PRIMA",
+    "lat": 3.214438,
+    "lon": 101.639402
+   },
+   {
+    "id": "PY10",
+    "name": "KEPONG BARU",
+    "lat": 3.211663,
+    "lon": 101.648193
+   },
+   {
+    "id": "PY11",
+    "name": "JINJANG",
+    "lat": 3.209544,
+    "lon": 101.655829
+   },
+   {
+    "id": "PY12",
+    "name": "SRI DELIMA",
+    "lat": 3.207108,
+    "lon": 101.665749
+   },
+   {
+    "id": "PY13",
+    "name": "KAMPUNG BATU",
+    "lat": 3.205521,
+    "lon": 101.675473
+   },
+   {
+    "id": "PY14",
+    "name": "KENTOMEN",
+    "lat": 3.19563,
+    "lon": 101.6797
+   },
+   {
+    "id": "PY15",
+    "name": "JALAN IPOH",
+    "lat": 3.189319,
+    "lon": 101.681145
+   },
+   {
+    "id": "PY16",
+    "name": "SENTUL BARAT",
+    "lat": 3.179369,
+    "lon": 101.684742
+   },
+   {
+    "id": "PY17",
+    "name": "TITIWANGSA",
+    "lat": 3.17408,
+    "lon": 101.69581
+   },
+   {
+    "id": "PY18",
+    "name": "HOSPITAL KUALA LUMPUR",
+    "lat": 3.17405,
+    "lon": 101.70239
+   },
+   {
+    "id": "PY19",
+    "name": "RAJA UDA",
+    "lat": 3.16794,
+    "lon": 101.71017
+   },
+   {
+    "id": "PY20",
+    "name": "AMPANG PARK",
+    "lat": 3.16225,
+    "lon": 101.71781
+   },
+   {
+    "id": "PY21",
+    "name": "PERSIARAN KLCC",
+    "lat": 3.15712,
+    "lon": 101.71834
+   },
+   {
+    "id": "PY22",
+    "name": "CONLAY",
+    "lat": 3.15145,
+    "lon": 101.71801
+   },
+   {
+    "id": "PY23",
+    "name": "TUN RAZAK EXCHANGE",
+    "lat": 3.14289,
+    "lon": 101.72034
+   },
+   {
+    "id": "PY24",
+    "name": "CHAN SOW LIN",
+    "lat": 3.12839,
+    "lon": 101.71663
+   },
+   {
+    "id": "PY27",
+    "name": "KUCHAI",
+    "lat": 3.089546,
+    "lon": 101.694124
+   },
+   {
+    "id": "PY28",
+    "name": "TAMAN NAGA EMAS",
+    "lat": 3.077688,
+    "lon": 101.699867
+   },
+   {
+    "id": "PY29",
+    "name": "SUNGAI BESI",
+    "lat": 3.063737,
+    "lon": 101.7084
+   },
+   {
+    "id": "PY31",
+    "name": "SERDANG RAYA UTARA",
+    "lat": 3.041674,
+    "lon": 101.704928
+   },
+   {
+    "id": "PY32",
+    "name": "SERDANG RAYA SELATAN",
+    "lat": 3.028463,
+    "lon": 101.707514
+   },
+   {
+    "id": "PY33",
+    "name": "SERDANG JAYA",
+    "lat": 3.0216,
+    "lon": 101.709
+   },
+   {
+    "id": "PY34",
+    "name": "UPM",
+    "lat": 3.008489,
+    "lon": 101.705396
+   },
+   {
+    "id": "PY36",
+    "name": "TAMAN EQUINE",
+    "lat": 2.98942,
+    "lon": 101.67244
+   },
+   {
+    "id": "PY37",
+    "name": "PUTRA PERMAI",
+    "lat": 2.98339,
+    "lon": 101.66099
+   },
+   {
+    "id": "PY38",
+    "name": "16 SIERRA",
+    "lat": 2.964974,
+    "lon": 101.654812
+   },
+   {
+    "id": "PY39",
+    "name": "CYBERJAYA UTARA",
+    "lat": 2.95,
+    "lon": 101.6573
+   },
+   {
+    "id": "PY40",
+    "name": "CYBERJAYA CITY CENTRE",
+    "lat": 2.9384,
+    "lon": 101.6659
+   },
+   {
+    "id": "PY41",
+    "name": "PUTRAJAYA SENTRAL",
+    "lat": 2.9313,
+    "lon": 101.6715
+   }
+  ]
+ },
+ "MR": {
+  "id": "MR",
+  "short": "MRL",
+  "name": "KL Monorail Line",
+  "category": "MRL",
+  "color": "84bd00",
+  "stations": [
+   {
+    "id": "MR1",
+    "name": "KL SENTRAL",
+    "lat": 3.132852,
+    "lon": 101.687817
+   },
+   {
+    "id": "MR10",
+    "name": "CHOW KIT",
+    "lat": 3.167358,
+    "lon": 101.698379
+   },
+   {
+    "id": "MR11",
+    "name": "TITIWANGSA",
+    "lat": 3.173192,
+    "lon": 101.696022
+   },
+   {
+    "id": "MR2",
+    "name": "TUN SAMBANTHAN",
+    "lat": 3.13132,
+    "lon": 101.69085
+   },
+   {
+    "id": "MR3",
+    "name": "MERDEKA 118",
+    "lat": 3.138743,
+    "lon": 101.699268
+   },
+   {
+    "id": "MR4",
+    "name": "HANG TUAH",
+    "lat": 3.140511,
+    "lon": 101.706029
+   },
+   {
+    "id": "MR5",
+    "name": "IMBI",
+    "lat": 3.14283,
+    "lon": 101.70945
+   },
+   {
+    "id": "MR6",
+    "name": "BUKIT BINTANG",
+    "lat": 3.146022,
+    "lon": 101.7115
+   },
+   {
+    "id": "MR7",
+    "name": "RAJA CHULAN",
+    "lat": 3.150878,
+    "lon": 101.710432
+   },
+   {
+    "id": "MR8",
+    "name": "BUKIT NANAS",
+    "lat": 3.156214,
+    "lon": 101.704809
+   },
+   {
+    "id": "MR9",
+    "name": "MEDAN TUANKU",
+    "lat": 3.15935,
+    "lon": 101.69888
+   }
+  ]
+ },
+ "BRT": {
+  "id": "BRT",
+  "short": "BRT",
+  "name": "Sunway Line",
+  "category": "BRT",
+  "color": "115740",
+  "stations": [
+   {
+    "id": "BRT1",
+    "name": "SUNWAY-SETIA JAYA",
+    "lat": 3.0828,
+    "lon": 101.6123
+   },
+   {
+    "id": "BRT2",
+    "name": "MENTARI",
+    "lat": 3.0761,
+    "lon": 101.6101
+   },
+   {
+    "id": "BRT3",
+    "name": "SUNWAY LAGOON",
+    "lat": 3.0706,
+    "lon": 101.6107
+   },
+   {
+    "id": "BRT4",
+    "name": "SUNMED",
+    "lat": 3.0656,
+    "lon": 101.6087
+   },
+   {
+    "id": "BRT5",
+    "name": "SunU-Monash",
+    "lat": 3.0654,
+    "lon": 101.6016
+   },
+   {
+    "id": "BRT6",
+    "name": "SOUTH QUAY-USJ 1",
+    "lat": 3.0617,
+    "lon": 101.5969
+   },
+   {
+    "id": "BRT7",
+    "name": "USJ7",
+    "lat": 3.0553,
+    "lon": 101.5919
+   }
+  ]
+ },
+ "SA": {
+  "id": "SA",
+  "short": "SAL",
+  "name": "Shah Alam Line",
+  "category": "LRT",
+  "color": "FF00FF",
+  "stations": [
+   {
+    "id": "SA1",
+    "name": "BANDAR UTAMA",
+    "lat": 3.144722,
+    "lon": 101.618611
+   },
+   {
+    "id": "SA10",
+    "name": "STADIUM SHAH ALAM",
+    "lat": 3.079722,
+    "lon": 101.548889
+   },
+   {
+    "id": "SA12",
+    "name": "DATO' MENTERI - SA SENTRAL",
+    "lat": 3.069722,
+    "lon": 101.521111
+   },
+   {
+    "id": "SA14",
+    "name": "UITM SHAH ALAM",
+    "lat": 3.0625,
+    "lon": 101.501111
+   },
+   {
+    "id": "SA15",
+    "name": "SEKSYEN 7 - PETWORLD",
+    "lat": 3.067222,
+    "lon": 101.486667
+   },
+   {
+    "id": "SA17",
+    "name": "BANDAR BARU KLANG",
+    "lat": 3.0625,
+    "lon": 101.465556
+   },
+   {
+    "id": "SA18",
+    "name": "PASAR KLANG",
+    "lat": 3.067778,
+    "lon": 101.450833
+   },
+   {
+    "id": "SA19",
+    "name": "JALAN MERU",
+    "lat": 3.058889,
+    "lon": 101.451944
+   },
+   {
+    "id": "SA2",
+    "name": "KAYU ARA",
+    "lat": 3.134722,
+    "lon": 101.616667
+   },
+   {
+    "id": "SA20",
+    "name": "JAMBATAN KOTA",
+    "lat": 3.047222,
+    "lon": 101.4475
+   },
+   {
+    "id": "SA21",
+    "name": "TAMAN SELATAN",
+    "lat": 3.026667,
+    "lon": 101.442222
+   },
+   {
+    "id": "SA22",
+    "name": "SERI ANDALAS",
+    "lat": 3.015833,
+    "lon": 101.440556
+   },
+   {
+    "id": "SA23",
+    "name": "KLANG JAYA",
+    "lat": 3.005278,
+    "lon": 101.441667
+   },
+   {
+    "id": "SA24",
+    "name": "BANDAR BUKIT TINGGI",
+    "lat": 2.993056,
+    "lon": 101.445833
+   },
+   {
+    "id": "SA26",
+    "name": "JOHAN SETIA",
+    "lat": 2.976111,
+    "lon": 101.459167
+   },
+   {
+    "id": "SA3",
+    "name": "BANDAR UTAMA 11",
+    "lat": 3.133333,
+    "lon": 101.604444
+   },
+   {
+    "id": "SA5",
+    "name": "DAMANSARA IDAMAN",
+    "lat": 3.122778,
+    "lon": 101.594167
+   },
+   {
+    "id": "SA6",
+    "name": "SUBANG",
+    "lat": 3.106111,
+    "lon": 101.591111
+   },
+   {
+    "id": "SA7",
+    "name": "GLENMARIE 2",
+    "lat": 3.095278,
+    "lon": 101.588611
+   },
+   {
+    "id": "SA9",
+    "name": "KERJAYA",
+    "lat": 3.082222,
+    "lon": 101.561944
+   }
+  ]
+ }
+}

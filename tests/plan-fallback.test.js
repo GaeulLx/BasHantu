@@ -155,7 +155,11 @@ test("plan source: no-nearby distinguishes walking from Grab; errors never Grab"
   assert.match(early, /"Consider Grab"/, "distant coords get honest Grab fallback");
   assert.match(early, /walking_note/, "walking reason reused");
   assert.match(early, /Consider Grab\./, "Grab reason retained in distant case");
-  assert.ok(!early.includes("No bus stop nearby"), "old neutral title replaced");
+  // the rail-before-early-return block legitimately mentions "No bus
+  // stop nearby" in its reason; the title still isn't "No bus stop nearby"
+  const earlyVerdicts = [...early.matchAll(/verdict: "([^"]+)"/g)].map(m => m[1]);
+  assert.ok(earlyVerdicts.every(v => v !== "No bus stop nearby"),
+    `no neutral title: ${earlyVerdicts}`);
   // fetch/API errors in the page never say Grab
   const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
   const errLines = app.split("\n").filter(l => /Could not reach the API|Search unavailable/.test(l));

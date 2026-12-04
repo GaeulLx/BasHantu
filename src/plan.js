@@ -11,6 +11,7 @@
 
 import { snapToStops, nearestStops, walkSec, compareWalkOption, haversineM } from "./nearby.js";
 import { buildMidvalleyTransfer, shuttleGuidanceForOrigin, manualMidvalleySequence } from "./itinerary.js";
+import { railSuggestion } from "./rail.js";
 
 const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
 const WEEKDAY_FULL = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -427,7 +428,28 @@ export async function handlePlanCoords(request, env) {
   const pickupStops = await stopsNear(flat, flon);
   const destStops = await stopsNear(tlat, tlon);
 
+  // rail lookup runs BEFORE the no-nearby-bus-stop early return: both
+  // endpoints on a verified Rapid Rail line is a transit answer even
+  // when no bus stop snaps nearby
+  let rail = null;
+  try {
+    rail = railSuggestion({ flat, flon, tlat, tlon });
+  } catch {
+    rail = null;
+  }
   if (!pickupStops.length || !destStops.length) {
+    if (rail) {
+      return Response.json({
+        now_ts: nowSec,
+        pickup: { stops: pickupStops, note: pickupStops.length ? null : "No bus stop within 1.2 km of pickup." },
+        destination: { stops: destStops, note: destStops.length ? null : "No bus stop within 1.2 km of destination." },
+        routes: [],
+        verdict: "Rail available",
+        reason: `No bus stop nearby, but ${rail.line.name} connects ${rail.boarding.name} and ${rail.alight.name} — about ${rail.boarding.walk_min} min walk to the boarding station. Check rail times with the operator.`,
+        rail,
+        note: "Rail suggestion from the official Rapid Rail feed. No rail fares or times shown.",
+      });
+    }
     // no snap is not a verdict by itself: a short trip is still walkable,
     // and distant points get the honest Grab fallback (no ETA/price)
     const walkOpt0 = compareWalkOption(flat, flon, tlat, tlon, null);
@@ -529,6 +551,7 @@ export async function handlePlanCoords(request, env) {
   const walkOpt = compareWalkOption(flat, flon, tlat, tlon, ranked[0]?.total_min ?? null);
   const deadlineSec = parseDeadline(deadlineStr, nowSecOfDay);
   const walkOnTime = deadlineSec == null || nowSecOfDay + walkOpt.walk_min * 60 <= deadlineSec;
+  // rail was computed above, before the no-nearby-bus-stop early return
   // any timetable-backed transit option (direct or transfer) suppresses
   // a Grab headline: Grab is the fallback only when nothing timed exists
   const hasTimedTransit = ranked.some((r) =>
@@ -549,6 +572,12 @@ export async function handlePlanCoords(request, env) {
         verdict: "Check campus shuttle options",
         reason: "No timed bus for this journey — the shuttle option below may work.",
         recommended_itinerary: manualSequence.label,
+      };
+    } else if (rail) {
+      recommendation = {
+        verdict: "Rail available",
+        reason: `No direct bus found, but ${rail.line.name} connects ${rail.boarding.name} and ${rail.alight.name} — about ${rail.boarding.walk_min} min walk to the boarding station. Check rail times with the operator.`,
+        rail,
       };
     } else if (shuttleGuidance.length) {
       // shuttle hint applies to the origin area but there is no way to
@@ -605,6 +634,7 @@ export async function handlePlanCoords(request, env) {
     walk: walkOpt,
     routes: showRecommended(ranked, recommendation.recommended_route_key),
     itineraries,
+    rail,
     shuttle_guidance: shuttleGuidance,
     manual_sequence: manualSequence,
     total_candidates: ranked.length,

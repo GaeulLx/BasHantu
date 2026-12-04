@@ -177,6 +177,33 @@ const LOCAL_SUGGESTIONS = [
     lat: 3.11825, lon: 101.677067,
     aliases: ["mid valley", "midvalley", "megamall", "mv", "the gardens"],
   },
+  // rail stations (official Prasarana Rapid Rail feed, src/rail-data.json):
+  // coordinates are the GTFS stop coords, kind "Rail", selectable like
+  // any stop so Plan can offer the verified rail fallback
+  {
+    name: "MRT Tun Razak Exchange (TRX)",
+    kind: "Rail",
+    lat: 3.142403, lon: 101.720156,
+    aliases: ["trx", "tun razak exchange", "tun razak", "mrt trx", "kg20"],
+  },
+  {
+    name: "MRT Phileo Damansara",
+    kind: "Rail",
+    lat: 3.129864, lon: 101.642471,
+    aliases: ["phileo", "phileo damansara", "mrt phileo", "kg12"],
+  },
+  {
+    name: "Pasar Seni (MRT/LRT)",
+    kind: "Rail",
+    lat: 3.142439, lon: 101.69531,
+    aliases: ["pasar seni", "pasar", "kj14", "kg16"],
+  },
+  {
+    name: "KL Sentral (rail)",
+    kind: "Rail",
+    lat: 3.133649, lon: 101.685557,
+    aliases: ["kl sentral", "sentral", "kls", "kj15", "mr1"],
+  },
 ];
 
 // normalized-substring match on name + aliases ("kk kelima" hits the
@@ -780,10 +807,43 @@ function renderPlan(d, vEl, rEl, sEl) {
   const hasManual = Boolean(d.manual_sequence);
   const walkWins = Boolean(d.walk?.walking_faster);
   const hasOptions = (d.routes?.length ?? 0) + (d.itineraries?.length ?? 0) > 0
-    || hasManual || walkWins;
+    || hasManual || walkWins || Boolean(d.rail);
   // the no-route card replaces the verdict block entirely — hide it so
   // the long paragraph from the API doesn't repeat under the card
-  vEl.classList.toggle("hidden", !hasOptions && !d.error);
+  // Rail available is a positive transit finding — show the verdict
+  // block alongside the rail card
+  vEl.classList.toggle("hidden", (!hasOptions && !d.error) || d.verdict === "Rail available");
+  if (d.verdict === "Rail available") {
+    // the rail card is the verdict carrier: copy verdict text into card
+  }
+  // verified rail fallback: compact suggestion naming line + stations;
+  // informational only — no times, fares, or transfers invented
+  const railCard = (rail, verdictText) => `
+    <div class="trip planroute rail">
+      <div class="t-top">
+        <div><span class="route-chip sm">${esc(rail.line.short)}</span>
+             <span class="rname">${esc(rail.line.name)}</span></div>
+        <div class="v">${esc(verdictText ?? "Rail available")}</div>
+      </div>
+      <div class="seq-line" role="list" aria-label="Rail journey sequence">
+        <span class="seq-item" role="listitem" aria-label="Walk ${rail.boarding.walk_min} min to ${rail.boarding.name}">
+          <svg class="icon" aria-hidden="true"><use href="#i-walk"/></svg>
+          <span class="mono">${rail.boarding.walk_min} min</span>
+        </span>
+        <svg class="icon seq-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+        <span class="seq-item" role="listitem" aria-label="Rail ${rail.line.short} from ${rail.boarding.name}">
+          <svg class="icon" aria-hidden="true"><use href="#i-rail"/></svg>
+          <span class="mono">${esc(rail.line.short)}</span>
+        </span>
+        <svg class="icon seq-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+        <span class="seq-item" role="listitem" aria-label="Alight at ${rail.alight.name}">
+          <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
+          <span class="mono">${esc(rail.alight.name)}</span>
+        </span>
+      </div>
+      <div class="t-detail">${esc(rail.boarding.name)} → ${esc(rail.alight.name)} on ${esc(rail.line.name)}. ${esc(rail.note)}</div>
+    </div>`;
+
   rEl.innerHTML = hasOptions
     ? walkStrip +
       (walkWins && !(d.routes?.length || d.itineraries?.length)
@@ -795,6 +855,7 @@ function renderPlan(d, vEl, rEl, sEl) {
       (d.routes || []).map(routeCard).join("") +
       (d.itineraries || []).map(itineraryCard).join("") +
       (d.manual_sequence ? manualCard({ ...d.manual_sequence, shuttle_hint: hint }) : "") +
+      (d.rail ? railCard(d.rail, d.verdict) : "") +
       (hasNear ? `
       <details class="disclose near-disclose">
         <summary>Nearby stops</summary>
