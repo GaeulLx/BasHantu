@@ -5,7 +5,7 @@ import vm from "node:vm";
 import test from "node:test";
 import assert from "node:assert";
 
-const appSrc = readFileSync(new URL("/Users/luxpropertyrealty/Documents/Codex/2026-12-03/referenced-chatgpt-conversation-this-is-an/work/BasHantu/public/app.js", import.meta.url), "utf8");
+const appSrc = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
 const elements = {};
 function makeEl(id) {
   const e = {
