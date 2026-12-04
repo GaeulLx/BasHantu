@@ -23,9 +23,15 @@ jobs:
       - name: Browser tests (Playwright, mobile viewport)
         run: |
           npx playwright install --with-deps chromium
-          BASE_URL=${{ secrets.PLAYWRIGHT_BASE_URL }} npx playwright test || \
-            npx playwright test --reporter=line
+          if [ -n "${PLAYWRIGHT_BASE_URL:-}" ]; then
+            BASE_URL="$PLAYWRIGHT_BASE_URL" npx playwright test
+          else
+            # no secret configured: Playwright boots the local wrangler
+            # dev server (playwright.config.js webServer) and tests there —
+            # an empty-string BASE_URL would override the default and
+            # break page.goto("/"), which is why CI never passed before
+            npx playwright test
+          fi
         env:
-          # When PLAYWRIGHT_BASE_URL is unset, Playwright boots the local
-          # wrangler dev server from playwright.config.js and tests there.
           CI: "1"
+          PLAYWRIGHT_BASE_URL: ${{ secrets.PLAYWRIGHT_BASE_URL }}
