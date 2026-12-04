@@ -23,6 +23,9 @@ data/*
 !data/fares.json
 !data/places.json
 *.zip
-snapshots/
+snapshots/*
+# test fixtures read by tests/*.test.js (small, stable static-GTFS extracts)
+!snapshots/t815_compact.json
+!snapshots/t789_compact.json
 data-backup-*.sql
 test-results/
