@@ -172,9 +172,10 @@ export async function scheduled(event, env, ctx) {
     const interval = POLL_INTERVALS[category] ?? 1;
     if (mytMinute % interval !== 0) continue;
 
+    let snap = null;
     try {
       const feed = await fetchFeed(REALTIME_URLS[category]);
-      const snap = buildSnapshot(feed);
+      snap = buildSnapshot(feed);
       await writeSnapshot(db, category, snap);
     } catch (e) {
       // feed fetch failed: record it, but D1 itself must never take the
