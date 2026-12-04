@@ -161,6 +161,7 @@
             <input type="time" id="plan-deadline" autocomplete="off" aria-label="Arrive by (optional)">
             <button class="primary" id="plan-go" onclick="planJourney()">Find routes</button>
           </div>
+          <div id="plan-status" class="statusline hidden" aria-live="polite"></div>
 
           <div class="mapbox" id="mapbox">
             <div class="maptools">
@@ -186,7 +187,6 @@
           <div class="r"></div>
         </div>
         <div id="plan-results" class="list"></div>
-        <div id="plan-status" class="statusline hidden"></div>
       </div>
     </div>
   </section>

@@ -147,7 +147,7 @@ button:disabled { cursor: default; }
 .swap-slot-note { display: none; }
 /* real right-hand gutter across both fields: inputs and labels can
    never reach under the swap control */
-.stop-stack { padding-right: 48px; }
+
 .stop-row { display: flex; gap: 12px; align-items: flex-start; position: relative; }
 .stop-dot {
   width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--text-dim);
@@ -271,7 +271,6 @@ button:disabled { cursor: default; }
   /* keep placeholders readable on the narrowest phones */
   .stopfield input { font-size: .84rem; }
   .stopfield input::placeholder { color: var(--text-faint); font-size: .8rem; }
-  .stop-stack { padding-right: 46px; }
   .planbox { padding: 13px; }
 }
 
@@ -322,6 +321,8 @@ button:disabled { cursor: default; }
 /* ---------- status line ---------- */
 .statusline { margin-top: 18px; font-size: .66rem; color: var(--text-faint); text-align: center;
   display: flex; align-items: center; justify-content: center; gap: 7px; }
+.planbox .statusline { margin-top: 12px; text-align: left; justify-content: flex-start;
+  font-size: .74rem; color: var(--text-dim); }
 .statusline::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); }
 .statusline.live::before { background: var(--accent); }
 .statusline.down::before { background: var(--amber); }
